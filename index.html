@@ -23,7 +23,9 @@
       var VALID = ['keybr-dark', 'keybr-light', 'warm-paper', 'nordic-mist',
         'olive-sage', 'solar-dusk', 'serika-dark', 'serika-light', 'dracula',
         'monokai', 'botanical', 'carbon', 'gruvbox-dark', 'catppuccin',
-        'tokyo-night', 'paper-white'];
+        'tokyo-night', 'paper-white', 'zen-garden', 'matcha-mist',
+        'twilight-ink', 'sandstone-zen', 'obsidian', 'void-amber',
+        'abyssal-blue', 'midnight-rose'];
       /* Canvas colour per theme, mirrored from styles.css. The desktop PWA
          window paints its title bar with meta[name="theme-color"], so it is
          kept on the active theme's --bg. */
@@ -43,7 +45,15 @@
         'gruvbox-dark': '#282828',
         'catppuccin': '#1e1e2e',
         'tokyo-night': '#1a1b26',
-        'paper-white': '#ffffff'
+        'paper-white': '#ffffff',
+        'zen-garden': '#1f2623',
+        'matcha-mist': '#252824',
+        'twilight-ink': '#1e212b',
+        'sandstone-zen': '#292521',
+        'obsidian': '#111214',
+        'void-amber': '#141316',
+        'abyssal-blue': '#121820',
+        'midnight-rose': '#171318'
       };
       var t = 'keybr-dark';
       try {
@@ -177,13 +187,17 @@
           <div class="meta-row">
             <span class="meta-key">Metrics:</span>
             <div class="meta-values">
-              <span class="meta-stat" id="speedStat" title="goal 40 wpm">
+              <span class="meta-stat" id="speedStat" title="goal 25 wpm">
                 <span class="meta-label">Speed</span>
                 <span class="meta-num"><strong id="wpmValue">0</strong> <span class="meta-unit">wpm</span></span>
               </span>
               <span class="meta-stat" id="accStat" title="this session">
                 <span class="meta-label">Accuracy</span>
                 <span class="meta-num"><strong id="accValue">100</strong><span class="meta-unit">%</span></span>
+              </span>
+              <span class="meta-stat" id="consistencyStat" title="rhythm consistency">
+                <span class="meta-label">Consistency</span>
+                <span class="meta-num"><strong id="consistencyValue">100</strong><span class="meta-unit">%</span></span>
               </span>
               <span class="meta-stat" id="scoreStat" title="best 0">
                 <span class="meta-label" id="scoreLabel">Score</span>
@@ -203,6 +217,7 @@
             <div class="current-row">
               <span class="key-tile empty" id="currentKeyTile" aria-hidden="true">·</span>
               <span class="current-hint" id="currentHint">Ready</span>
+              <span class="current-progress" id="currentProgress" title="" aria-hidden="true"><span class="current-progress-fill" id="currentProgressFill"></span></span>
             </div>
           </div>
         </section>
@@ -237,6 +252,9 @@
 
         <!-- typing surface -->
         <section class="typing" id="typingArea" aria-label="Typing practice">
+          <div class="passage-drag" id="passageDrag" tabindex="0" role="button"
+               aria-label="Drag to move passage. Double-click or press Home to center."
+               title="Drag to move · double-click to center"></div>
           <div class="text-window" id="textWindow" lang="ne">
             <!-- Keybr-style activation overlay: shown while the passage is
                  blurred and unfocused, hidden the moment typing starts. -->
@@ -244,6 +262,9 @@
               <button type="button" class="activate-hint" id="activateHint">Click or press Enter to activate...</button>
             </div>
           </div>
+          <!-- post-round diagnostic: top slowest / most mistyped items from the
+               last finished two-line round; refreshed when the next round ends -->
+          <div class="round-focus" id="roundFocus" role="status" aria-live="polite" hidden></div>
           <textarea class="capture" id="capture" lang="ne" dir="ltr"
                     autocomplete="off" autocorrect="off" autocapitalize="off"
                     spellcheck="false" aria-label="Nepali typing input"></textarea>
@@ -274,6 +295,7 @@
     <span><strong id="roundWpm">0</strong> wpm</span>
     <span><strong id="roundAcc">100</strong>%</span>
     <span>Score <strong id="roundScore">0</strong></span>
+    <span>Consistency <strong id="roundConsistency">100</strong>%</span>
   </div>
 
   <!-- settings popover -->
@@ -353,14 +375,15 @@
 
     <div class="field" id="targetField">
       <label class="field-label" for="targetWpm">
-        Target speed
-        <span class="field-value"><span id="targetWpmValue">40</span> WPM</span>
+        Target Speed (WPM)
+        <span class="field-value"><span id="targetWpmValue">25</span> WPM</span>
       </label>
       <div class="range-wrap">
-        <input id="targetWpm" type="range" min="15" max="60" step="5" value="40"
-               aria-label="Target speed in words per minute">
-        <div class="range-ends"><span>15</span><span>60</span></div>
+        <input id="targetWpm" type="range" min="20" max="80" step="5" value="25"
+               aria-label="Target Speed (WPM): target speed in words per minute">
+        <div class="range-ends"><span>20</span><span>80</span></div>
       </div>
+      <p class="seg-note">A key only counts as mastered once its EWMA speed reaches this target with low errors; raise it and mastered keys are demoted until they speed up.</p>
     </div>
 
     <div class="field" id="examDurationField" hidden>
@@ -381,6 +404,28 @@
         </div>
         <button class="switch" id="hintsToggle" type="button" role="switch"
                 aria-checked="true" aria-label="Show keyboard hints"><span></span></button>
+      </div>
+    </div>
+
+    <div class="field switch-field">
+      <div class="switch-row">
+        <div class="switch-copy">
+          <div class="switch-title">Show space dots</div>
+          <p class="seg-note">Words are joined with a subtle middle dot so boundaries stay crisp while typing.</p>
+        </div>
+        <button class="switch" id="spaceDotsToggle" type="button" role="switch"
+                aria-checked="true" aria-label="Show space dots"><span></span></button>
+      </div>
+    </div>
+
+    <div class="field switch-field">
+      <div class="switch-row">
+        <div class="switch-copy">
+          <div class="switch-title">Key colors</div>
+          <p class="seg-note">Tint keycaps by finger zone — sage, ochre, steel and plum — for at-a-glance homing.</p>
+        </div>
+        <button class="switch" id="keyColorsToggle" type="button" role="switch"
+                aria-checked="true" aria-label="Key colors"><span></span></button>
       </div>
     </div>
 

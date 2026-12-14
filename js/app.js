@@ -16,13 +16,16 @@
   var EXAM_PASS_NET = 25;   /* net WPM benchmark */
   var EXAM_PASS_ACC = 90;   /* accuracy benchmark, percent */
 
-  /* Sixteen eye-friendly themes: the original six plus the iconic Keybr and
-     Monkeytype palettes. Legacy ids keep working and are migrated to the
-     closest current theme on load. keybr-dark is the default. */
+  /* Twenty-four eye-friendly themes: the original six, the iconic Keybr and
+     Monkeytype palettes, and the Zen/deep-dark set. Legacy ids keep working
+     and are migrated to the closest current theme on load. keybr-dark is the
+     default. */
   var THEMES = ['keybr-dark', 'keybr-light', 'warm-paper', 'nordic-mist',
     'olive-sage', 'solar-dusk', 'serika-dark', 'serika-light', 'dracula',
     'monokai', 'botanical', 'carbon', 'gruvbox-dark', 'catppuccin',
-    'tokyo-night', 'paper-white'];
+    'tokyo-night', 'paper-white', 'zen-garden', 'matcha-mist',
+    'twilight-ink', 'sandstone-zen', 'obsidian', 'void-amber',
+    'abyssal-blue', 'midnight-rose'];
   var LEGACY_THEMES = {
     classic: 'keybr-light',
     warm: 'warm-paper',
@@ -54,7 +57,15 @@
     'gruvbox-dark': { name: 'Gruvbox Dark', bg: '#282828', accent: '#fabd2f', ink: '#ebdbb2' },
     'catppuccin': { name: 'Catppuccin Mocha', bg: '#1e1e2e', accent: '#cba6f7', ink: '#cdd6f4' },
     'tokyo-night': { name: 'Tokyo Night', bg: '#1a1b26', accent: '#7aa2f7', ink: '#c0caf5' },
-    'paper-white': { name: 'Keybr Classic Light', bg: '#ffffff', accent: '#4a90d9', ink: '#222428' }
+    'paper-white': { name: 'Keybr Classic Light', bg: '#ffffff', accent: '#4a90d9', ink: '#222428' },
+    'zen-garden': { name: 'Zen Garden', bg: '#1f2623', accent: '#84a98c', ink: '#d8e2dc' },
+    'matcha-mist': { name: 'Matcha Mist', bg: '#252824', accent: '#95b47a', ink: '#e6e4dc' },
+    'twilight-ink': { name: 'Twilight Ink', bg: '#1e212b', accent: '#9d8df1', ink: '#d5d9e6' },
+    'sandstone-zen': { name: 'Sandstone Zen', bg: '#292521', accent: '#c98a63', ink: '#e8e0d5' },
+    'obsidian': { name: 'Obsidian', bg: '#111214', accent: '#56b6c2', ink: '#e2e4e9' },
+    'void-amber': { name: 'Void Amber', bg: '#141316', accent: '#e5a93b', ink: '#dfd9d0' },
+    'abyssal-blue': { name: 'Abyssal Blue', bg: '#121820', accent: '#4ea8de', ink: '#d6e0eb' },
+    'midnight-rose': { name: 'Midnight Rose', bg: '#171318', accent: '#d4728c', ink: '#e6dce2' }
   };
 
   /* Canvas colour per theme, mirrored from styles.css. Feeds
@@ -75,7 +86,15 @@
     'gruvbox-dark': '#282828',
     'catppuccin': '#1e1e2e',
     'tokyo-night': '#1a1b26',
-    'paper-white': '#ffffff'
+    'paper-white': '#ffffff',
+    'zen-garden': '#1f2623',
+    'matcha-mist': '#252824',
+    'twilight-ink': '#1e212b',
+    'sandstone-zen': '#292521',
+    'obsidian': '#111214',
+    'void-amber': '#141316',
+    'abyssal-blue': '#121820',
+    'midnight-rose': '#171318'
   };
 
   function syncThemeColor(theme) {
@@ -88,18 +107,20 @@
   ['charStrip', 'settingsBtn', 'settingsPop', 'closeSettings', 'targetWpm',
    'targetWpmValue', 'layoutSeg', 'railLayoutSeg', 'layoutNote', 'newTextBtn',
    'resetBtn', 'fontSize', 'fontSizeValue', 'keyboardSize', 'keyboardSizeValue',
-   'textWindow', 'typingArea', 'capture', 'activateOverlay', 'activateHint', 'keyboard',
+   'textWindow', 'typingArea', 'capture', 'activateOverlay', 'activateHint', 'passageDrag', 'keyboard',
    'kbShell', 'kbGrip', 'kbDrag', 'currentKeyTile', 'currentHint',
-   'wpmValue', 'accValue', 'scoreValue',
+   'currentProgress', 'currentProgressFill',
+   'wpmValue', 'accValue', 'consistencyValue', 'consistencyStat', 'scoreValue',
    'scoreLabel', 'scoreUnit',
    'modeSwitch', 'settingsModeSeg', 'modeNote', 'targetField',
    'passageModeSeg', 'behaviorSeg', 'railBehaviorSeg', 'behaviorNote',
-   'roundToast', 'roundWpm', 'roundAcc', 'roundScore',
+   'roundToast', 'roundWpm', 'roundAcc', 'roundScore', 'roundConsistency', 'roundFocus',
    'speedStat', 'accStat', 'scoreStat',
    'themeBtn', 'themeModal', 'themeSearch', 'themeList',
    'themeTriggerPill',
    'examBar', 'examClock', 'examStatus', 'examPresets', 'examResultBtn',
    'examDurationField', 'examDurationSeg', 'hintsBtn', 'hintsToggle',
+   'spaceDotsToggle', 'keyColorsToggle',
    'examModal', 'examClose', 'examRetry', 'examAdaptive', 'examNet', 'examBadge',
    'examGross', 'examAcc', 'examWords', 'examWrong', 'examKeys', 'examTime',
    'examBest', 'examMeta',
@@ -122,35 +143,126 @@
     return 24;
   }
 
+  /* Keybr-style EWMA learning constants. Latency is smoothed with
+     alpha 0.18 from a conservative 450 ms prior (about 27 wpm) so a handful
+     of lucky fast hits cannot fake mastery; long pauses are ignored. */
+  var EWMA_ALPHA = 0.18;
+  var EWMA_INIT_MS = 450;
+  var EWMA_MAX_PAUSE_MS = 2500;
+  var EWMA_MIN_DT_MS = 25;
+  var MASTER_MIN_HITS = 12;
+  var MASTER_MAX_ERR = 0.08;
+  var TARGET_WPM_MIN = 20;
+  var TARGET_WPM_MAX = 80;
+  var BIGRAM_CAP = 150;
+
+  function defaultTargetWpmFor(layout) {
+    return layout === 'english' ? 35 : 25;
+  }
+
+  function clampTargetWpm(value, fallback) {
+    var v = Number(value);
+    if (!isFinite(v)) v = Number(fallback);
+    if (!isFinite(v)) v = 25;
+    return Math.max(TARGET_WPM_MIN, Math.min(TARGET_WPM_MAX, Math.round(v)));
+  }
+
+  function currentTargetWpm() {
+    var fallback = defaultTargetWpmFor(state.settings.layout);
+    return clampTargetWpm(state.settings.targetWpm, fallback);
+  }
+
   function defaults() {
     return {
       v: 1,
       settings: {
-        layout: 'romanized', targetWpm: 40,
+        layout: 'romanized', targetWpm: 25, targetWpmCustom: false,
         mode: 'adaptive', hints: true, examMinutes: 5, theme: 'keybr-dark',
         passageMode: 'two-line', typingBehavior: 'flow',
         fontSize: defaultFontSize(),
-        customText: '', customLoop: false, keyboardWidth: 680, keyboardPos: null
+        customText: '', customLoop: false, keyboardWidth: 680, keyboardPos: null,
+        passagePos: null, showSpaceDots: true, keyColors: true
       },
       /* Unlocked key progress is kept per layout, so English practice can
-         never overwrite the Devanagari confidence tiles (or vice versa). */
-      progress: { romanized: {}, traditional: {}, english: {} },
+         never overwrite the Devanagari confidence tiles (or vice versa).
+         Each layout also carries a `bigrams` map (prev char -> curr char
+         EWMA latency) used to surface conjunct/transition bottlenecks. */
+      progress: {
+        romanized: { bigrams: {} },
+        traditional: { bigrams: {} },
+        english: { bigrams: {} }
+      },
       best: { wpm: 0, accuracy: 0, score: 0, examNet: 0, examAcc: 0 },
       totals: { keys: 0, correct: 0, wrong: 0 }
     };
+  }
+
+  /* Sanitise one stored char entry. Older profiles have no EWMA fields at
+     all: latency falls back to the legacy average (time / samples) or the
+     conservative 450 ms prior, and the error EWMA to the historical miss
+     rate, so migration never crashes and never grants free mastery. */
+  function sanitizeCharStat(st) {
+    var h = Math.max(0, Number(st.h) | 0), m = Math.max(0, Number(st.m) | 0);
+    var n = h + m;
+    var out = { h: h, m: m };
+    var time = Number(st.time), samples = Number(st.samples);
+    if (isFinite(time) && time >= 0) out.time = time;
+    if (isFinite(samples) && samples >= 0) out.samples = samples | 0;
+    var ewmaMs = Number(st.ewmaMs);
+    if (!(isFinite(ewmaMs) && ewmaMs > 0)) {
+      ewmaMs = (out.time && out.samples) ? out.time / out.samples : EWMA_INIT_MS;
+    }
+    out.ewmaMs = Math.max(20, Math.min(5000, ewmaMs));
+    var ewmaErr = Number(st.ewmaErr);
+    if (!(isFinite(ewmaErr) && ewmaErr >= 0 && ewmaErr <= 1)) {
+      ewmaErr = n ? m / n : 0;
+    }
+    out.ewmaErr = Math.max(0, Math.min(1, ewmaErr));
+    return out;
   }
 
   function readCharMap(src) {
     var out = {};
     if (!src || typeof src !== 'object') return out;
     Object.keys(src).forEach(function (ch) {
+      if (ch === 'bigrams') return; /* sibling map, read separately */
       var st = src[ch];
-      if (!st) return;
+      if (!st || typeof st !== 'object') return;
       var h = Number(st.h), m = Number(st.m);
       if (isFinite(h) && isFinite(m) && h >= 0 && m >= 0) {
-        out[ch] = { h: h | 0, m: m | 0 };
+        out[ch] = sanitizeCharStat(st);
       }
     });
+    return out;
+  }
+
+  function readBigramMap(src) {
+    var out = {};
+    if (!src || typeof src !== 'object') return out;
+    var rows = [];
+    Object.keys(src).forEach(function (key) {
+      var st = src[key];
+      if (!st || typeof st !== 'object') return;
+      var ewmaMs = Number(st.ewmaMs);
+      if (!(isFinite(ewmaMs) && ewmaMs > 0)) ewmaMs = EWMA_INIT_MS;
+      var ewmaErr = Number(st.ewmaErr);
+      if (!(isFinite(ewmaErr) && ewmaErr >= 0 && ewmaErr <= 1)) ewmaErr = 0;
+      var n = Number(st.n);
+      if (!(isFinite(n) && n >= 0)) n = (Number(st.h) || 0) + (Number(st.m) || 0);
+      rows.push({
+        key: key,
+        value: {
+          ewmaMs: Math.max(20, Math.min(5000, ewmaMs)),
+          ewmaErr: Math.max(0, Math.min(1, ewmaErr)),
+          n: n | 0,
+          h: Math.max(0, Number(st.h) | 0),
+          m: Math.max(0, Number(st.m) | 0)
+        }
+      });
+    });
+    /* Keep only the most practised pairs (the live cap is 150). */
+    rows.sort(function (a, b) { return b.value.n - a.value.n; });
+    rows.slice(0, BIGRAM_CAP).forEach(function (row) { out[row.key] = row.value; });
     return out;
   }
 
@@ -167,7 +279,18 @@
           s.settings.layout = saved.settings.layout;
         }
         var tw = Number(saved.settings.targetWpm);
-        if (tw >= 15 && tw <= 60) s.settings.targetWpm = tw;
+        if (isFinite(tw) && saved.settings.targetWpm != null && saved.settings.targetWpm !== '') {
+          /* A saved value (even an old 15-60 one) is the user's explicit goal;
+             clamp it into the current 20-80 range and remember it was chosen,
+             so a later layout switch does not silently overwrite it. */
+          s.settings.targetWpm = clampTargetWpm(tw, defaultTargetWpmFor(s.settings.layout));
+          s.settings.targetWpmCustom = saved.settings.targetWpmCustom !== false;
+        } else {
+          /* Older profile without a target: default by layout (25 wpm for
+             the Nepali layouts, 35 wpm for English). */
+          s.settings.targetWpm = defaultTargetWpmFor(s.settings.layout);
+          s.settings.targetWpmCustom = false;
+        }
         if (saved.settings.mode === 'psc' || saved.settings.mode === 'adaptive' ||
             saved.settings.mode === 'custom') {
           s.settings.mode = saved.settings.mode;
@@ -207,6 +330,19 @@
             s.settings.keyboardPos = { x: Math.round(kx), y: Math.round(ky) };
           }
         }
+        var pp = saved.settings.passagePos;
+        if (pp && typeof pp === 'object') {
+          var px = Number(pp.x), py = Number(pp.y);
+          if (isFinite(px) && isFinite(py)) {
+            s.settings.passagePos = { x: Math.round(px), y: Math.round(py) };
+          }
+        }
+        if (typeof saved.settings.showSpaceDots === 'boolean') {
+          s.settings.showSpaceDots = saved.settings.showSpaceDots;
+        }
+        if (typeof saved.settings.keyColors === 'boolean') {
+          s.settings.keyColors = saved.settings.keyColors;
+        }
       }
 
       /* Per-layout progress. Older profiles kept one shared `chars` map; it is
@@ -214,13 +350,17 @@
       if (saved.progress && typeof saved.progress === 'object') {
         LAYOUTS.forEach(function (layout) {
           if (saved.progress[layout]) {
-            s.progress[layout] = readCharMap(saved.progress[layout]);
+            var rawMap = saved.progress[layout];
+            s.progress[layout] = readCharMap(rawMap);
+            s.progress[layout].bigrams = readBigramMap(rawMap && rawMap.bigrams);
           }
         });
       } else if (saved.chars && typeof saved.chars === 'object') {
         var legacy = readCharMap(saved.chars);
+        legacy.bigrams = {};
         s.progress.romanized = legacy;
         s.progress.traditional = readCharMap(saved.chars);
+        s.progress.traditional.bigrams = {};
       }
 
       if (saved.best) {
@@ -260,7 +400,36 @@
   function activeProgress() {
     var map = state.progress[state.settings.layout];
     if (!map) map = state.progress[state.settings.layout] = {};
+    if (!map.bigrams || typeof map.bigrams !== 'object') map.bigrams = {};
     return map;
+  }
+
+  /* Bigram EWMA map for the active layout (keyed by prev + '\x01' + curr). */
+  function activeBigrams() {
+    return activeProgress().bigrams;
+  }
+
+  function bigramKey(prev, curr) {
+    return prev + '\u0001' + curr;
+  }
+
+  /* Get (creating and EWMA-initialising) the stored stats for one char. */
+  function ensureCharStat(map, ch) {
+    var st = map[ch];
+    if (!st || typeof st !== 'object') {
+      st = map[ch] = { h: 0, m: 0, ewmaMs: EWMA_INIT_MS, ewmaErr: 0 };
+      return st;
+    }
+    if (!(isFinite(Number(st.ewmaMs)) && Number(st.ewmaMs) > 0)) {
+      st.ewmaMs = (st.time && st.samples) ? st.time / st.samples : EWMA_INIT_MS;
+    }
+    if (!(isFinite(Number(st.ewmaErr)) && Number(st.ewmaErr) >= 0 && Number(st.ewmaErr) <= 1)) {
+      var n0 = (Number(st.h) || 0) + (Number(st.m) || 0);
+      st.ewmaErr = n0 ? (Number(st.m) || 0) / n0 : 0;
+    }
+    if (!isFinite(Number(st.h))) st.h = 0;
+    if (!isFinite(Number(st.m))) st.m = 0;
+    return st;
   }
 
   /* Exam mode runtime. `exam` is the clock/result state; `examSource` streams
@@ -369,23 +538,141 @@
     return isEnglish() ? /^[a-z]$/.test(ch) : /[\u0900-\u097F]/.test(ch);
   }
 
-  /* Confidence: accuracy tempered by how much practice a character has had. */
-  function confidence(ch) {
-    var st = activeProgress()[ch];
+  /* ---- EWMA confidence model (Keybr-style) --------------------------------
+     Per-key speed is the EWMA inter-keystroke latency converted with the
+     standard 60000 / (ms * 5) formula. Confidence is that speed relative to
+     the target WPM, penalised by the EWMA error rate: a key typed at the
+     target pace with almost no errors sits at 1.0; slower (or messier) keys
+     fall below it, however accurate they once were. */
+
+  function charHits(st) {
     if (!st) return 0;
-    var n = st.h + st.m;
-    if (!n) return 0;
-    return (st.h / n) * Math.min(1, n / 6);
+    var n = (Number(st.h) || 0) + (Number(st.m) || 0);
+    var samples = Number(st.samples) || 0;
+    return Math.max(n, samples);
+  }
+
+  function charEwmaMs(st) {
+    if (!st) return 0;
+    var ms = Number(st.ewmaMs);
+    if (isFinite(ms) && ms > 0) return ms;
+    if (st.time && st.samples) return st.time / st.samples;
+    return EWMA_INIT_MS;
+  }
+
+  function charEwmaErr(st) {
+    if (!st) return 0;
+    var err = Number(st.ewmaErr);
+    if (isFinite(err) && err >= 0 && err <= 1) return err;
+    var n = (Number(st.h) || 0) + (Number(st.m) || 0);
+    return n ? (Number(st.m) || 0) / n : 0;
+  }
+
+  function keyWpmFor(st) {
+    if (!st || charHits(st) === 0) return 0;
+    var ms = charEwmaMs(st);
+    if (!(ms > 0)) return 0;
+    return 60000 / (ms * 5);
+  }
+
+  function confidenceFor(st) {
+    if (!st || charHits(st) === 0) return 0;
+    var ratio = keyWpmFor(st) / currentTargetWpm();
+    return ratio * (1 - charEwmaErr(st));
+  }
+
+  function confidence(ch) {
+    return confidenceFor(activeProgress()[ch]);
+  }
+
+  /* Mastered (emerald) needs pace AND cleanliness AND evidence. Because the
+     level is derived live from the EWMA values, a mastered key that slows
+     below target or starts missing is demoted automatically on the next
+     render -- and its word weight rises again until it recovers. */
+  function isMastered(ch) {
+    var st = activeProgress()[ch];
+    if (!st) return false;
+    return confidenceFor(st) >= 1 &&
+      charEwmaErr(st) < MASTER_MAX_ERR &&
+      charHits(st) >= MASTER_MIN_HITS;
   }
 
   function charLevel(ch) {
     var st = activeProgress()[ch];
     var c = confidence(ch);
-    if (!st || (st.h + st.m) === 0) {
+    if (!st || (Number(st.h) + Number(st.m)) === 0 && charHits(st) === 0) {
       return { cls: 'locked', value: 0 };
     }
-    if (c < 0.8) return { cls: 'learn', value: c };
-    return { cls: 'master', value: c };
+    if (!st || charHits(st) === 0) {
+      return { cls: 'locked', value: 0 };
+    }
+    var n = (Number(st.h) || 0) + (Number(st.m) || 0);
+    var acc = n ? (Number(st.h) || 0) / n : 1;
+    /* Progression: untouched -> weak (red) -> progressing (teal/sage) ->
+       mastered (emerald). */
+    if (isMastered(ch)) return { cls: 'master', value: c };
+    if (c < 0.35 || (acc < 0.55 && n >= 2)) return { cls: 'weak', value: c };
+    return { cls: 'learn', value: c };
+  }
+
+  /* ---- progression unlocking ---------------------------------------------
+     Keys unlock in list order (frequency order for Nepali, the beginner
+     order for English). A starter set is unlocked immediately and any key
+     already practised under an older build stays unlocked; the next key in
+     sequence is only added once every currently unlocked key is mastered. */
+  var INITIAL_UNLOCKED = { english: 10, nepali: 8 };
+
+  function unlockedCount() {
+    var list = currentCharList();
+    var map = activeProgress();
+    var seed = isEnglish() ? INITIAL_UNLOCKED.english : INITIAL_UNLOCKED.nepali;
+    var count = Math.min(list.length, seed);
+    list.forEach(function (ch, i) {
+      var st = map[ch];
+      if (st && charHits(st) > 0) count = Math.max(count, i + 1);
+    });
+    while (count < list.length) {
+      var allMastered = true;
+      for (var i = 0; i < count; i++) {
+        if (!isMastered(list[i])) { allMastered = false; break; }
+      }
+      if (!allMastered) break;
+      count++;
+    }
+    return count;
+  }
+
+  /* Snapshot of the adaptive state for one round of word picking: which keys
+     are unlocked, the newest unlocked key, the weakest unlocked key (the
+     "current key" to drill), and per-key confidence for the whole strip. */
+  function adaptiveContext() {
+    var list = currentCharList();
+    var count = unlockedCount();
+    var unlocked = {};
+    var conf = {};
+    var weakest = null, weakestConf = Infinity;
+    var i, ch;
+    for (i = 0; i < list.length; i++) {
+      ch = list[i];
+      conf[ch] = confidence(ch);
+    }
+    for (i = 0; i < count; i++) {
+      ch = list[i];
+      unlocked[ch] = true;
+      /* Ties go to the newest key: scan in order and replace on <=. */
+      if (conf[ch] <= weakestConf) { weakestConf = conf[ch]; weakest = ch; }
+    }
+    return {
+      list: list, count: count, unlocked: unlocked, conf: conf,
+      newest: count ? list[count - 1] : null,
+      weakest: weakest
+    };
+  }
+
+  function bigramConfidence(entry) {
+    if (!entry || !(Number(entry.ewmaMs) > 0)) return 0;
+    var wpm = 60000 / (Number(entry.ewmaMs) * 5);
+    return (wpm / currentTargetWpm()) * (1 - charEwmaErr(entry));
   }
 
   /* ------------------------------------------------------------ word picker */
@@ -394,18 +681,45 @@
     return isEnglish() ? (NT.ENGLISH_WORDS || []) : NT.WORDS;
   }
 
-  function wordWeight(word) {
+  function wordWeight(word, ctx) {
+    if (!ctx) ctx = adaptiveContext();
     var weight = 1;
     var seen = {};
-    Array.from(NT.normalize(word)).forEach(function (ch) {
+    var chars = Array.from(NT.normalize(word));
+    var map = activeProgress();
+    var bigrams = activeBigrams();
+    chars.forEach(function (ch) {
       if (seen[ch]) return;
       seen[ch] = true;
       if (!practiseChar(ch)) return;
-      var c = confidence(ch);
-      weight += (1 - c) * (1 - c) * 4;
-      if (!activeProgress()[ch]) weight += 3;      /* never practised */
-      else if (c < 0.45) weight += 2;              /* struggling */
+      var key = isEnglish() ? ch.toLowerCase() : ch;
+      if (!practiseChar(key)) return;
+      var c = ctx.conf[key] != null ? ctx.conf[key] : confidence(key);
+      var weakness = 1 - Math.min(1, Math.max(0, c));
+      if (key === ctx.newest || key === ctx.weakest) {
+        /* The current (newest/weakest unlocked) key drives the drill. */
+        weight += 6 + weakness * 4;
+      } else if (ctx.unlocked[key]) {
+        weight += weakness * weakness * 4;
+        if (!map[key] || charHits(map[key]) === 0) weight += 2;
+        else if (c < 0.45) weight += 2;              /* struggling/demoted */
+      } else {
+        /* Not unlocked yet: gentle exposure only, so the passage stays
+           mostly inside keys the learner has actually been taught. */
+        weight += 0.35;
+      }
     });
+    /* Slow tracked transitions (t->h, क->्, ्->ष, ...) pull their words in. */
+    for (var i = 1; i < chars.length; i++) {
+      var prev = chars[i - 1], curr = chars[i];
+      if (isEnglish()) { prev = prev.toLowerCase(); curr = curr.toLowerCase(); }
+      if (!practiseChar(prev) || !practiseChar(curr)) continue;
+      var entry = bigrams[bigramKey(prev, curr)];
+      if (!entry) continue;
+      var bc = bigramConfidence(entry);
+      if (bc < 1) weight += (1 - bc) * 2.5;
+      if (Number(entry.ewmaMs) > EWMA_INIT_MS) weight += 0.5;
+    }
     if (word.length >= 9) weight *= 0.7;           /* keep lines moving */
     return weight;
   }
@@ -413,11 +727,12 @@
   function pickWord(avoid) {
     var words = activeWords();
     if (!words.length) return '';
+    var ctx = adaptiveContext();
     var total = 0, i, w;
     var weights = new Array(words.length);
     for (i = 0; i < words.length; i++) {
       w = words[i];
-      weights[i] = (w === avoid) ? 0 : wordWeight(w);
+      weights[i] = (w === avoid) ? 0 : wordWeight(w, ctx);
       total += weights[i];
     }
     if (total <= 0) return words[(Math.random() * words.length) | 0];
@@ -934,13 +1249,92 @@
       else if (session && session.started) hint = layoutName();
       el.currentHint.textContent = hint;
     }
+
+    /* Progress towards mastery for the weakest unlocked (current) key. */
+    if (el.currentProgressFill) {
+      var ctx = adaptiveContext();
+      var progCh = ctx.weakest || '';
+      var st = progCh ? activeProgress()[progCh] : null;
+      var c = progCh ? confidenceFor(st) : 0;
+      var lvl = progCh ? charLevel(progCh).cls : 'locked';
+      el.currentProgressFill.style.width = String(Math.round(
+        Math.max(0, Math.min(1, c)) * 100)) + '%';
+      el.currentProgressFill.className = 'current-progress-fill' +
+        (lvl === 'locked' ? '' : ' ' + lvl);
+      if (el.currentProgress) {
+        el.currentProgress.title = progCh
+          ? progCh + ' · ' + Math.round(c * 100) + '% of ' + currentTargetWpm() +
+            ' wpm · ' + Math.round(keyWpmFor(st)) + ' wpm'
+          : '';
+      }
+    }
   }
 
   /* ---------------------------------------------------------------- stats */
 
+  /* Record one physical keystroke's timing. dt is measured from the previous
+     keystroke; pauses over 2500 ms never touch the EWMA latency or the
+     rhythm stats, but the error EWMA still updates on every hit/miss.
+     Near-instant intervals (key rollover, batched input) are floored at
+     25 ms for the latency EWMA and excluded from the rhythm stats, so they
+     can neither fake superhuman speed nor wreck the consistency score. */
+  function noteKeyTiming() {
+    if (!session) return;
+    var now = session.lastActivity || performance.now();
+    var dt = session.lastKeyTime ? now - session.lastKeyTime : 0;
+    if (dt > 0 && dt <= EWMA_MAX_PAUSE_MS) {
+      session._pendingDt = Math.max(dt, EWMA_MIN_DT_MS);
+      if (dt >= EWMA_MIN_DT_MS) {
+        session.dtCount = (session.dtCount || 0) + 1;
+        session.dtSum = (session.dtSum || 0) + dt;
+        session.dtSumSq = (session.dtSumSq || 0) + dt * dt;
+      }
+    } else {
+      session._pendingDt = 0;
+    }
+    if (now > 0) session.lastKeyTime = now;
+  }
+
+  function pruneBigrams() {
+    var map = activeBigrams();
+    var keys = Object.keys(map);
+    if (keys.length <= BIGRAM_CAP) return;
+    keys.sort(function (a, b) {
+      return (Number(map[b].n) || 0) - (Number(map[a].n) || 0);
+    });
+    keys.slice(BIGRAM_CAP).forEach(function (key) { delete map[key]; });
+  }
+
   function recordChars(cluster, ok, delta) {
     var step = delta === -1 ? -1 : 1;
     var seen = {};
+    /* Per-key speed sample: the time since the previous recorded cluster in
+       this burst, banked on each char record so tile tooltips can show a
+       per-key WPM. Backspace takes the same sample back out. */
+    var now = session && session.lastActivity ? session.lastActivity : performance.now();
+    var ms = 0;
+    if (step === 1 && session && session.started) {
+      var from = session.lastRecordAt || session.startTime || now;
+      ms = Math.max(0, Math.min(60000, now - from));
+    }
+    /* Sub-25ms samples (the first keystroke of a burst) are too instant to
+       measure honestly, so they bank no time. */
+    if (step === 1) cluster.recordMs = ms >= 25 ? ms : 0;
+    /* EWMA latency sample for this cluster: the interval marched in by the
+       keystroke that completed it (see noteKeyTiming). Consumed exactly
+       once, so skipped words do not reuse one interval for every char. */
+    var ewmaDt = 0;
+    if (step === 1 && session && session._pendingDt > 0) {
+      ewmaDt = session._pendingDt;
+      session._pendingDt = 0;
+    }
+    if (step === 1 && !cluster._ewmaPrev) {
+      cluster._ewmaPrev = {};
+      cluster._bigPrev = {};
+      cluster._prevRecordChar = session ? (session.lastRecordChar || '') : '';
+    }
+    var map = activeProgress();
+    var bigrams = activeBigrams();
     Array.from(NT.normalize(cluster.text)).forEach(function (ch) {
       if (seen[ch]) return;
       if (isEnglish()) {
@@ -950,15 +1344,86 @@
         return;
       }
       seen[ch] = true;
-      var map = activeProgress();
-      var st = map[ch];
-      if (!st) st = map[ch] = { h: 0, m: 0 };
+      var st = ensureCharStat(map, ch);
+      if (step === 1) {
+        if (!(ch in cluster._ewmaPrev)) {
+          cluster._ewmaPrev[ch] = {
+            ewmaMs: st.ewmaMs, ewmaErr: st.ewmaErr,
+            time: st.time || 0, samples: st.samples || 0
+          };
+        }
+        if (cluster.recordMs > 0) {
+          st.time = (st.time || 0) + cluster.recordMs;
+          st.samples = (st.samples || 0) + 1;
+        }
+        /* Error EWMA: 1 on a miss, 0 on a clean hit. */
+        st.ewmaErr = Math.max(0, Math.min(1,
+          EWMA_ALPHA * (ok ? 0 : 1) + (1 - EWMA_ALPHA) * charEwmaErr(st)));
+        /* Latency EWMA (valid intervals only). */
+        if (ewmaDt > 0) {
+          st.ewmaMs = Math.max(20, Math.min(5000,
+            EWMA_ALPHA * ewmaDt + (1 - EWMA_ALPHA) * charEwmaMs(st)));
+        }
+        /* Bigram bottleneck: prev recorded char -> this char. */
+        if (session) {
+          var prevCh = session.lastRecordChar || '';
+          if (prevCh && prevCh !== ch) {
+            var bk = bigramKey(prevCh, ch);
+            if (!(bk in cluster._bigPrev)) {
+              cluster._bigPrev[bk] = bigrams[bk]
+                ? { exists: true, value: {
+                    ewmaMs: bigrams[bk].ewmaMs, ewmaErr: bigrams[bk].ewmaErr,
+                    n: bigrams[bk].n || 0, h: bigrams[bk].h || 0, m: bigrams[bk].m || 0 } }
+                : { exists: false };
+            }
+            var bg = bigrams[bk] || (bigrams[bk] = {
+              ewmaMs: EWMA_INIT_MS, ewmaErr: 0, n: 0, h: 0, m: 0 });
+            if (ewmaDt > 0) {
+              bg.ewmaMs = Math.max(20, Math.min(5000,
+                EWMA_ALPHA * ewmaDt + (1 - EWMA_ALPHA) * (Number(bg.ewmaMs) || EWMA_INIT_MS)));
+            }
+            bg.ewmaErr = Math.max(0, Math.min(1,
+              EWMA_ALPHA * (ok ? 0 : 1) + (1 - EWMA_ALPHA) * charEwmaErr(bg)));
+            bg.n = (Number(bg.n) || 0) + 1;
+            if (ok) bg.h = (Number(bg.h) || 0) + 1; else bg.m = (Number(bg.m) || 0) + 1;
+            pruneBigrams();
+          }
+          session.lastRecordChar = ch;
+        }
+      } else {
+        /* Backspace: restore the EWMA snapshot taken by this cluster. */
+        var snap = cluster._ewmaPrev && cluster._ewmaPrev[ch];
+        if (snap) {
+          st.ewmaMs = snap.ewmaMs;
+          st.ewmaErr = snap.ewmaErr;
+          st.time = snap.time;
+          st.samples = snap.samples;
+        } else if (cluster.recordMs > 0) {
+          st.time = Math.max(0, (st.time || 0) - cluster.recordMs);
+          st.samples = Math.max(0, (st.samples || 0) - 1);
+        }
+        if (cluster._bigPrev) {
+          Object.keys(cluster._bigPrev).forEach(function (bk) {
+            var bs = cluster._bigPrev[bk];
+            /* Only the pair ending at this char belongs to this record;
+               restoring all of the cluster's pairs is idempotent here
+               because undo walks clusters in reverse order. */
+            if (bs.exists) bigrams[bk] = bs.value; else delete bigrams[bk];
+          });
+          cluster._bigPrev = {};
+        }
+        if (session && cluster._prevRecordChar != null) {
+          session.lastRecordChar = cluster._prevRecordChar;
+        }
+      }
       if (ok) st.h = Math.max(0, st.h + step);
       else st.m = Math.max(0, st.m + step);
     });
+    if (step === 1 && session) session.lastRecordAt = now;
   }
 
   function countKey(ok, cl) {
+    noteKeyTiming();
     state.totals.keys++;
     if (ok) {
       state.totals.correct++; session.correctKeys++;
@@ -1123,6 +1588,10 @@
 
   function handleBackspace() {
     if (!session) return;
+    /* The next interval is measured from the edit, not from the keystroke
+       being undone, and any unconsumed timing sample is dropped. */
+    session.lastKeyTime = performance.now();
+    session._pendingDt = 0;
     if (isExam() && exam.ended) return;
     if (isCustom() && custom.finished) return;
     var cl = currentCluster();
@@ -1262,9 +1731,71 @@
     if (el.roundWpm) el.roundWpm.textContent = String(Math.round(s.wpm));
     if (el.roundAcc) el.roundAcc.textContent = String(Math.round(s.acc * 100));
     if (el.roundScore) el.roundScore.textContent = String(s.score);
+    if (el.roundConsistency) {
+      el.roundConsistency.textContent = String(Math.round(s.consistency || 100));
+    }
     el.roundToast.hidden = false;
     clearTimeout(roundToastTimer);
     roundToastTimer = setTimeout(hideRoundToast, 2600);
+  }
+
+  /* Top bottlenecks of the round that just ended, aggregated per grapheme
+     (a conjunct cluster counts as one item). Ranked by a badness score that
+     rewards both mistyping and slowness against the target speed. */
+  function roundFocusItems() {
+    if (!session || !session.lines) return [];
+    var byLabel = {};
+    var map = activeProgress();
+    session.lines.forEach(function (line) {
+      line.forEach(function (cl) {
+        if (!cl.done || cl.text === ' ') return;
+        var label = cl.text;
+        var ws = [];
+        Array.from(NT.normalize(label)).forEach(function (ch) {
+          var key = isEnglish() ? ch.toLowerCase() : ch;
+          if (!practiseChar(key)) return;
+          if (ws.indexOf(key) === -1) ws.push(key);
+        });
+        if (!ws.length) return;
+        var wpm = Infinity;
+        ws.forEach(function (key) {
+          var w = keyWpmFor(map[key]);
+          if (w < wpm) wpm = w;
+        });
+        if (!isFinite(wpm)) wpm = 0;
+        var entry = byLabel[label];
+        if (!entry) {
+          entry = byLabel[label] = { label: label, hits: 0, errors: 0, wpm: wpm };
+        }
+        entry.hits++;
+        entry.errors += (cl.wrongKeys || 0) || (cl.hadError || cl.error ? 1 : 0);
+        if (wpm < entry.wpm) entry.wpm = wpm;
+      });
+    });
+    var target = currentTargetWpm();
+    return Object.keys(byLabel).map(function (label) { return byLabel[label]; })
+      .sort(function (a, b) {
+        var badA = a.errors * 30 + Math.max(0, target - a.wpm);
+        var badB = b.errors * 30 + Math.max(0, target - b.wpm);
+        if (badB !== badA) return badB - badA;
+        if (a.wpm !== b.wpm) return a.wpm - b.wpm;
+        return a.hits - b.hits;
+      })
+      .slice(0, 2);
+  }
+
+  function showRoundFocus() {
+    if (!el.roundFocus) return;
+    var items = roundFocusItems();
+    if (!items.length) {
+      el.roundFocus.hidden = true;
+      el.roundFocus.textContent = '';
+      return;
+    }
+    el.roundFocus.textContent = 'Focus next: ' + items.map(function (it) {
+      return it.label + ' (' + Math.round(it.wpm) + ' wpm)';
+    }).join(' \u00b7 ');
+    el.roundFocus.hidden = false;
   }
 
   /* A finite two-line block is complete: banking its metrics (the confidence
@@ -1278,6 +1809,7 @@
       if (s.acc > state.best.accuracy) state.best.accuracy = s.acc;
       if (s.score > state.best.score) state.best.score = s.score;
     }
+    showRoundFocus();
     showRoundToast(s);
     newText();
   }
@@ -1306,6 +1838,19 @@
     };
   }
 
+  /* Rhythm consistency: 100% minus the coefficient of variation of the
+     valid inter-keystroke intervals in this burst/round. Steady typing
+     scores near 100; erratic bursts (and long pauses, which are excluded
+     entirely) pull it down. */
+  function roundConsistencyPct() {
+    if (!session || !(session.dtCount >= 2) || !(session.dtSum > 0)) return 100;
+    var mean = session.dtSum / session.dtCount;
+    var variance = (session.dtSumSq || 0) / session.dtCount - mean * mean;
+    if (!(variance > 0) || !(mean > 0)) return 100;
+    var cv = Math.sqrt(variance) / mean;
+    return Math.max(0, Math.min(100, Math.round(100 * (1 - cv))));
+  }
+
   function liveStats() {
     var ms = elapsedMs();
     if (isExam()) {
@@ -1316,7 +1861,8 @@
         (net * es.accuracy * es.accuracy / EXAM_PASS_NET) * 100));
       return {
         ms: ms, keys: es.keys, wpm: net, acc: es.accuracy,
-        score: score, gross: es.gross, net: es.net
+        score: score, gross: es.gross, net: es.net,
+        consistency: roundConsistencyPct()
       };
     }
 
@@ -1324,9 +1870,12 @@
     var keys = session.correctKeys + session.wrongKeys;
     var wpm = (minutes > 0 && ms > 1500) ? (session.correctKeys / 5) / minutes : 0;
     var acc = keys > 0 ? session.correctKeys / keys : 1;
-    var target = state.settings.targetWpm || 40;
+    var target = currentTargetWpm();
     var score = Math.round(Math.min(9999, (wpm * acc * acc / target) * 100));
-    return { ms: ms, keys: keys, wpm: wpm, acc: acc, score: score };
+    return {
+      ms: ms, keys: keys, wpm: wpm, acc: acc, score: score,
+      consistency: roundConsistencyPct()
+    };
   }
 
   function updateMetrics() {
@@ -1335,8 +1884,11 @@
     var s = liveStats();
     el.wpmValue.textContent = String(Math.round(s.wpm));
     el.accValue.textContent = String(Math.round(s.acc * 100));
+    if (el.consistencyValue) {
+      el.consistencyValue.textContent = String(Math.round(s.consistency));
+    }
 
-    var target = state.settings.targetWpm || 40;
+    var target = currentTargetWpm();
     if (el.speedStat) {
       el.speedStat.title = examMode
         ? 'net pass ' + EXAM_PASS_NET + ' wpm'
@@ -1430,7 +1982,14 @@
       var current = !!active && ch === active;
       ref.cell.className = 'char ' + lvl.cls + (current ? ' current' : '');
       var st = activeProgress()[ch];
-      ref.cell.title = ch + ' · ' + (st ? st.h + ' ✓ ' + st.m + ' ✕' : 'not learned') +
+      var n = st ? (Number(st.h) || 0) + (Number(st.m) || 0) : 0;
+      var accPct = n ? Math.round(((Number(st.h) || 0) / n) * 100) : 0;
+      var confPct = Math.round(confidence(ch) * 100);
+      /* Exact EWMA speed for this key (0 until it has been hit). */
+      var keyWpm = Math.min(999, Math.max(0, Math.round(keyWpmFor(st))));
+      ref.cell.title = ch + ' · ' + keyWpm + ' wpm · ' + accPct + '% accuracy · ' +
+        confPct + '% confidence · ' +
+        (n ? (Number(st.h) || 0) + ' ✓ ' + (Number(st.m) || 0) + ' ✕' : 'not learned') +
         (current ? ' · current key' : '');
     });
   }
@@ -1505,6 +2064,12 @@
       label.className = 'kmain';
       label.textContent = mod.label;
       m.appendChild(label);
+      if (spec === 'caps') {
+        var capsDot = document.createElement('span');
+        capsDot.className = 'caps-dot';
+        capsDot.setAttribute('aria-hidden', 'true');
+        m.appendChild(capsDot);
+      }
       return m;
     }
 
@@ -1598,6 +2163,7 @@
   var KB_MAX = 960;   /* px, drag/wheel ceiling */
   var KB_STEP = 20;   /* px, one wheel notch */
   var kbDrag = null;
+  var kbZoomTimer = 0;
 
   function kbDesiredWidth() {
     var w = Number(state.settings.keyboardWidth);
@@ -1652,16 +2218,39 @@
     if (save) scheduleSave();
   }
 
-  /* Scroll-wheel resizing over the keyboard. Wheel up grows the shell, wheel
-     down shrinks it, and a pinned keyboard is re-clamped so it can never be
-     pushed off-screen by the new width. */
+  /* Scroll-wheel resizing over the keyboard, anchored to the shell's visual
+     centre. Centred in flow, auto margins keep it centred while the width
+     animates (transition on for this step only, never during grip drags).
+     Pinned at a custom position, the stored left/top shifts by half the
+     rendered size delta so the centre stays put, clamped to the viewport
+     and the right rail. */
   function kbWheel(e) {
     if (!el.kbShell) return;
     var dy = e.deltaY;
     if (!dy) return;
     if (e.cancelable) e.preventDefault();
-    setKeyboardWidth(kbDesiredWidth() + (dy < 0 ? KB_STEP : -KB_STEP), true);
-    if (state.settings.keyboardPos) applyKeyboardPosition();
+    var target = Math.max(KB_MIN, Math.min(KB_MAX,
+      kbDesiredWidth() + (dy < 0 ? KB_STEP : -KB_STEP)));
+
+    if (state.settings.keyboardPos) {
+      var before = el.kbShell.getBoundingClientRect();
+      setKeyboardWidth(target, true);
+      var after = el.kbShell.getBoundingClientRect();
+      var pos = state.settings.keyboardPos;
+      state.settings.keyboardPos = clampKbPos(
+        pos.x - (after.width - before.width) / 2,
+        pos.y - (after.height - before.height) / 2);
+      applyKeyboardPosition();
+      return;
+    }
+
+    el.kbShell.classList.add('kb-zooming');
+    void el.kbShell.offsetWidth; /* force the transition to bind before resizing */
+    setKeyboardWidth(target, true);
+    clearTimeout(kbZoomTimer);
+    kbZoomTimer = setTimeout(function () {
+      if (el.kbShell) el.kbShell.classList.remove('kb-zooming');
+    }, 170);
   }
 
   function kbDragStart(e) {
@@ -1676,6 +2265,7 @@
     } catch (err) { /* capture is best-effort */ }
     el.kbGrip.classList.add('dragging');
     document.body.classList.add('kb-resizing');
+    if (el.kbShell) el.kbShell.classList.remove('kb-zooming');
   }
 
   function kbDragMove(e) {
@@ -1874,6 +2464,165 @@
     scheduleSave();
   }
 
+  /* ---------------------------------------------------------- passage move */
+  /* The passage block (.typing, which carries #textWindow and the capture
+     textarea with it) can be dragged by its slim top handle, exactly like
+     the keyboard: fixed placement clamped out of the right rail, persisted
+     as passagePos, double-click/Home on the handle returns it to flow.
+     Clicking the passage itself is untouched — the handle sits in the gap
+     above the text and only ever starts a move. */
+  var passageMove = null;
+  var passageTap = null;
+  var passageCenterDy = 0; /* visual centre compensation while in flow */
+
+  function clampPassagePos(x, y) {
+    var w = el.typingArea ? el.typingArea.offsetWidth : 0;
+    var h = el.typingArea ? el.typingArea.offsetHeight : 0;
+    return clampKbBox(x, y, w, h);
+  }
+
+  function applyPassagePosition() {
+    if (!el.typingArea) return;
+    var pos = state.settings.passagePos;
+    if (pos && typeof pos.x === 'number' && typeof pos.y === 'number') {
+      var w = el.typingArea.offsetWidth;
+      var c = clampPassagePos(pos.x, pos.y);
+      state.settings.passagePos = c;
+      if (w) el.typingArea.style.width = w + 'px';
+      passageCenterDy = 0;
+      el.typingArea.classList.add('passage-placed');
+      el.typingArea.style.position = 'fixed';
+      el.typingArea.style.left = c.x + 'px';
+      el.typingArea.style.top = c.y + 'px';
+      el.typingArea.style.margin = '0';
+    } else {
+      passageCenterDy = 0;
+      el.typingArea.classList.remove('passage-placed');
+      el.typingArea.style.position = '';
+      el.typingArea.style.left = '';
+      el.typingArea.style.top = '';
+      el.typingArea.style.margin = '';
+      el.typingArea.style.width = '';
+    }
+  }
+
+  function passageMoveStart(e) {
+    if (!el.typingArea || !el.passageDrag || passageMove) return;
+    if (e.button != null && e.button !== 0) return;
+
+    var now = Date.now();
+    var isDouble = passageTap && now - passageTap.time <= 420 &&
+      Math.abs(passageTap.x - e.clientX) <= 8 && Math.abs(passageTap.y - e.clientY) <= 8;
+    passageTap = { time: now, x: e.clientX, y: e.clientY };
+    if (isDouble) {
+      passageTap = null;
+      if (e.cancelable) e.preventDefault();
+      resetPassagePosition();
+      return;
+    }
+
+    var rect = el.typingArea.getBoundingClientRect();
+    passageMove = {
+      id: e.pointerId != null ? e.pointerId : null,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+      originX: e.clientX,
+      originY: e.clientY,
+      width: rect.width,
+      height: rect.height
+    };
+    state.settings.passagePos = { x: rect.left, y: rect.top };
+    el.typingArea.style.width = rect.width + 'px';
+    passageCenterDy = 0;
+    el.typingArea.classList.add('passage-placed');
+    el.typingArea.style.position = 'fixed';
+    el.typingArea.style.left = rect.left + 'px';
+    el.typingArea.style.top = rect.top + 'px';
+    el.typingArea.style.margin = '0';
+    document.body.classList.add('passage-moving');
+    if (e.cancelable) e.preventDefault();
+    try {
+      if (el.passageDrag.setPointerCapture && e.pointerId != null) {
+        el.passageDrag.setPointerCapture(e.pointerId);
+      }
+    } catch (err) { /* capture is best-effort */ }
+  }
+
+  function passageMoveDrag(e) {
+    if (!passageMove) return;
+    if (passageMove.id != null && e.pointerId != null && e.pointerId !== passageMove.id) return;
+    if (passageTap && (Math.abs(e.clientX - passageMove.originX) > 8 ||
+        Math.abs(e.clientY - passageMove.originY) > 8)) {
+      passageTap = null;
+    }
+    var c = clampKbBox(e.clientX - passageMove.offsetX, e.clientY - passageMove.offsetY,
+      passageMove.width, passageMove.height);
+    state.settings.passagePos = c;
+    el.typingArea.style.left = c.x + 'px';
+    el.typingArea.style.top = c.y + 'px';
+  }
+
+  function passageMoveEnd() {
+    if (!passageMove) return;
+    var id = passageMove.id;
+    passageMove = null;
+    document.body.classList.remove('passage-moving');
+    try {
+      if (el.passageDrag && el.passageDrag.releasePointerCapture && id != null) {
+        el.passageDrag.releasePointerCapture(id);
+      }
+    } catch (err) { /* ignore */ }
+    applyPassagePosition();
+    saveNow(); /* persist passagePos immediately */
+  }
+
+  function resetPassagePosition() {
+    state.settings.passagePos = null;
+    applyPassagePosition();
+    scheduleSave();
+  }
+
+  function nudgePassagePosition(dx, dy) {
+    if (!el.typingArea) return;
+    if (!state.settings.passagePos) {
+      var rect = el.typingArea.getBoundingClientRect();
+      state.settings.passagePos = { x: rect.left, y: rect.top };
+      el.typingArea.style.width = rect.width + 'px';
+    }
+    var pos = state.settings.passagePos;
+    state.settings.passagePos = clampPassagePos(pos.x + dx, pos.y + dy);
+    applyPassagePosition();
+    scheduleSave();
+  }
+
+  /* Wheel over the passage zooms its font size 1px at a time (18–36),
+     synced with the Settings slider, storage and the measure cache via
+     setFontSize. Pinned passages shift by -delta/2 so the centre holds;
+     centred passages get the same compensation as a relative visual offset
+     (the layout below never moves). */
+  function passageWheel(e) {
+    if (!el.textWindow || !el.typingArea) return;
+    if (!e.deltaY) return;
+    if (e.cancelable) e.preventDefault();
+    var oldSize = clampFontSize(state.settings.fontSize);
+    var newSize = clampFontSize(oldSize + (e.deltaY < 0 ? 1 : -1));
+    if (newSize === oldSize) return;
+    var before = el.textWindow.getBoundingClientRect();
+    setFontSize(newSize);
+    var after = el.textWindow.getBoundingClientRect();
+    var dw = after.width - before.width;
+    var dh = after.height - before.height;
+    if (state.settings.passagePos) {
+      var pos = state.settings.passagePos;
+      state.settings.passagePos = clampPassagePos(pos.x - dw / 2, pos.y - dh / 2);
+      applyPassagePosition();
+    } else {
+      passageCenterDy -= dh / 2;
+      el.typingArea.style.position = 'relative';
+      el.typingArea.style.top = passageCenterDy + 'px';
+    }
+  }
+
 
   /* ---------------------------------------------------------------- hints */
 
@@ -1943,6 +2692,21 @@
     updateHints();
   }
 
+  /* CapsLock badge on the caps keycap, driven by getModifierState on every
+     key event (and cleared on window blur). */
+  function updateCapsIndicator(on) {
+    document.body.classList.toggle('caps-on', !!on);
+    var capsKey = keyEls['CapsLock'];
+    if (capsKey) capsKey.classList.toggle('caps-on', !!on);
+  }
+
+  function syncCapsLockFromEvent(e) {
+    var on = false;
+    try { on = !!(e && e.getModifierState && e.getModifierState('CapsLock')); } catch (err) {}
+    updateCapsIndicator(on);
+    return on;
+  }
+
   /* ---------------------------------------------------------------- input */
 
   /* Focus the drill from anywhere: the passage stops being blurred and the
@@ -1971,6 +2735,10 @@
         exam.deadline = now + examDurationMs();
         session.started = true;
         session.startTime = now;
+        session.lastRecordAt = 0;
+        session.lastKeyTime = 0;
+        session._pendingDt = 0;
+        session.lastRecordChar = '';
         session.correctKeys = 0;
         session.wrongKeys = 0;
         updateExamClock();
@@ -1978,11 +2746,22 @@
     } else if (!session.started) {
       session.started = true;
       session.startTime = now;
+      session.lastRecordAt = 0;
+      session.lastKeyTime = 0;
+      session._pendingDt = 0;
+      session.lastRecordChar = '';
       session.correctKeys = 0;
       session.wrongKeys = 0;
     } else if (session.lastActivity && now - session.lastActivity > DEAD_ZONE) {
-      /* Long pause: measure the new burst on its own. */
+      /* Long pause: measure the new burst on its own, timing included. */
       session.startTime = now;
+      session.lastRecordAt = 0;
+      session.lastKeyTime = 0;
+      session._pendingDt = 0;
+      session.lastRecordChar = '';
+      session.dtCount = 0;
+      session.dtSum = 0;
+      session.dtSumSq = 0;
       session.correctKeys = 0;
       session.wrongKeys = 0;
     }
@@ -2245,8 +3024,7 @@
       return;
     }
 
-    var caps = false;
-    try { caps = e.getModifierState && e.getModifierState('CapsLock'); } catch (err) {}
+    var caps = syncCapsLockFromEvent(e);
     var shift = caps ? !e.shiftKey : e.shiftKey;
     var info = NT.getKeyInfo(e.code, shift);
     if (!info) return;
@@ -2271,8 +3049,13 @@
   function newText() {
     session = {
       lines: [], activeLine: 0, clusterIndex: 0, started: false, startTime: 0,
-      lastActivity: 0, correctKeys: 0, wrongKeys: 0, lastWord: '',
-      words: {}, wordsCorrect: 0, wordsWrong: 0, nextWordId: 0
+      lastActivity: 0, lastRecordAt: 0, correctKeys: 0, wrongKeys: 0, lastWord: '',
+      words: {}, wordsCorrect: 0, wordsWrong: 0, nextWordId: 0,
+      /* EWMA/rhythm timing for this round (see noteKeyTiming). The focus
+         diagnostic pill is deliberately not reset here: it keeps showing
+         the last finished round until the next one completes. */
+      lastKeyTime: 0, _pendingDt: 0, lastRecordChar: '',
+      dtCount: 0, dtSum: 0, dtSumSq: 0
     };
     if (isFiniteRound()) {
       /* Adaptive two-line round by default: exactly the block's two lines, no
@@ -2299,17 +3082,30 @@
 
   function resetProgress() {
     if (!window.confirm('Reset all progress? Learned characters, English and Nepali practice, and best scores will be cleared.')) return;
-    state.progress = { romanized: {}, traditional: {}, english: {} };
+    state.progress = {
+      romanized: { bigrams: {} },
+      traditional: { bigrams: {} },
+      english: { bigrams: {} }
+    };
     state.best = { wpm: 0, accuracy: 0, score: 0, examNet: 0, examAcc: 0 };
     state.totals = { keys: 0, correct: 0, wrong: 0 };
-    /* Back to the defaults: MPP Romanized layout, keyboard in normal flow. */
+    /* Back to the defaults: MPP Romanized layout, keyboard in normal flow,
+       and the layout default target speed (25 wpm, not user-customised). */
     state.settings.layout = 'romanized';
+    state.settings.targetWpm = defaultTargetWpmFor('romanized');
+    state.settings.targetWpmCustom = false;
+    if (el.roundFocus) {
+      el.roundFocus.hidden = true;
+      el.roundFocus.textContent = '';
+    }
     state.settings.keyboardPos = null;
+    state.settings.passagePos = null;
     shiftHeld = false;
     buildKeyboard();
     buildStrip();
     syncSettingsUI();
     applyKeyboardPosition();
+    applyPassagePosition();
     saveNow();
     refreshStrip();
     if (isExam()) resetExam();
@@ -2753,6 +3549,32 @@
     scheduleSave();
   }
 
+  /* Visual toggles: space dots in the passage and finger-zone key tints. */
+  function applyVisualToggles() {
+    var dotsOn = state.settings.showSpaceDots !== false;
+    var colorsOn = state.settings.keyColors !== false;
+    document.body.classList.toggle('space-dots-off', !dotsOn);
+    document.body.classList.toggle('key-colors-off', !colorsOn);
+    if (el.spaceDotsToggle) {
+      el.spaceDotsToggle.setAttribute('aria-checked', dotsOn ? 'true' : 'false');
+    }
+    if (el.keyColorsToggle) {
+      el.keyColorsToggle.setAttribute('aria-checked', colorsOn ? 'true' : 'false');
+    }
+  }
+
+  function setSpaceDots(on) {
+    state.settings.showSpaceDots = !!on;
+    applyVisualToggles();
+    scheduleSave();
+  }
+
+  function setKeyColors(on) {
+    state.settings.keyColors = !!on;
+    applyVisualToggles();
+    scheduleSave();
+  }
+
   /* ---------------------------------------------------------------- theme */
 
   function updateThemeTrigger(id) {
@@ -3022,10 +3844,13 @@
   }
 
   function syncSettingsUI() {
-    var tw = state.settings.targetWpm;
-    el.targetWpm.value = String(tw);
-    el.targetWpmValue.textContent = String(tw);
-    rangeFill(el.targetWpm, 15, 60);
+    var tw = currentTargetWpm();
+    state.settings.targetWpm = tw;
+    if (el.targetWpm) {
+      el.targetWpm.value = String(tw);
+      rangeFill(el.targetWpm, TARGET_WPM_MIN, TARGET_WPM_MAX);
+    }
+    if (el.targetWpmValue) el.targetWpmValue.textContent = String(tw);
 
     [el.layoutSeg, el.railLayoutSeg].forEach(function (group) {
       if (!group) return;
@@ -3077,6 +3902,7 @@
     }
 
     applyFontSize();
+    applyVisualToggles();
     syncKeyboardSizeUI();
     updateModeUI();
   }
@@ -3116,6 +3942,12 @@
 
     state.settings.layout = layout;
     shiftHeld = false;
+
+    /* Until the user moves the slider themselves, the target follows the
+       layout default (35 wpm for English, 25 wpm for the Nepali layouts). */
+    if (state.settings.targetWpmCustom !== true) {
+      state.settings.targetWpm = defaultTargetWpmFor(layout);
+    }
 
     /* PSC exam prose is Nepali, so choosing English leaves the exam and
        returns to Adaptive practice rather than serving untypeable text. */
@@ -3243,6 +4075,38 @@
     });
   }
 
+  /* Passage drag handle: drag to reposition, double-click/Home to centre.
+     Wheel over the passage (the capture textarea covers it, so the listener
+     sits on the container) zooms the font around its midpoint. */
+  if (el.passageDrag) {
+    if (window.PointerEvent) {
+      el.passageDrag.addEventListener('pointerdown', passageMoveStart);
+      window.addEventListener('pointermove', passageMoveDrag);
+      window.addEventListener('pointerup', passageMoveEnd);
+      window.addEventListener('pointercancel', passageMoveEnd);
+    } else {
+      el.passageDrag.addEventListener('mousedown', passageMoveStart);
+      window.addEventListener('mousemove', passageMoveDrag);
+      window.addEventListener('mouseup', passageMoveEnd);
+    }
+    el.passageDrag.addEventListener('dblclick', function (e) {
+      e.preventDefault();
+      resetPassagePosition();
+    });
+    el.passageDrag.addEventListener('keydown', function (e) {
+      var step = e.shiftKey ? 60 : 20;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); nudgePassagePosition(-step, 0); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); nudgePassagePosition(step, 0); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); nudgePassagePosition(0, -step); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); nudgePassagePosition(0, step); }
+      else if (e.key === 'Home' || e.key === 'Enter') { e.preventDefault(); resetPassagePosition(); }
+    });
+  }
+  if (el.typingArea) {
+    el.typingArea.addEventListener('wheel', passageWheel, { passive: false });
+    window.addEventListener('resize', function () { applyPassagePosition(); });
+  }
+
   /* Passage reflow: a width/font change from window resize or fullscreen
      rebuilds the three visible lines from the current word without resetting
      progress. */
@@ -3274,11 +4138,16 @@
   }
 
   el.targetWpm.addEventListener('input', function () {
-    var v = Number(el.targetWpm.value) || 40;
+    var v = clampTargetWpm(el.targetWpm.value, currentTargetWpm());
     state.settings.targetWpm = v;
-    rangeFill(el.targetWpm, 15, 60);
+    state.settings.targetWpmCustom = true;
+    rangeFill(el.targetWpm, TARGET_WPM_MIN, TARGET_WPM_MAX);
     el.targetWpmValue.textContent = String(v);
     if (el.speedStat) el.speedStat.title = 'goal ' + v + ' wpm';
+    /* Confidence is derived live from the target, so tiles (including
+       auto-demoted mastered keys) and the current-key bar follow at once. */
+    refreshStrip();
+    updateCurrentKey();
     updateMetrics();
     scheduleSave();
   });
@@ -3349,6 +4218,16 @@
   el.hintsToggle.addEventListener('click', function () {
     setHints(!state.settings.hints);
   });
+  if (el.spaceDotsToggle) {
+    el.spaceDotsToggle.addEventListener('click', function () {
+      setSpaceDots(state.settings.showSpaceDots === false);
+    });
+  }
+  if (el.keyColorsToggle) {
+    el.keyColorsToggle.addEventListener('click', function () {
+      setKeyColors(state.settings.keyColors === false);
+    });
+  }
 
   el.themeBtn.addEventListener('click', function () {
     if (themePicker.open) closeThemePicker(false); else openThemePicker();
@@ -3452,9 +4331,11 @@
     el.typingArea.classList.add('unfocused');
     if (el.textWindow) el.textWindow.classList.remove('focused');
     setShiftHeld(false);
+    updateCapsIndicator(false);
   });
 
   document.addEventListener('keyup', function (e) {
+    if (e.key === 'CapsLock') syncCapsLockFromEvent(e);
     if (e.key === 'Shift' || e.key === 'ShiftLeft' || e.key === 'ShiftRight') {
       setShiftHeld(false);
     }
@@ -3494,6 +4375,7 @@
   if (isCustom() && !initCustomFromSettings()) state.settings.mode = 'adaptive';
   syncSettingsUI();
   if (isExam()) resetExam(); else newText();
+  applyPassagePosition();
   applyHints();
   applyTheme();
   updateExamClock();

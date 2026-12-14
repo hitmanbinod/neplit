@@ -5,7 +5,7 @@ A small, offline Nepali typing tutor in the spirit of keybr.com. Open
 
 ```
 index.html      character strip, metrics, typing area, exam bar, keyboard
-styles.css      flat Keybr-style workspace and keyboard, sixteen themes
+styles.css      flat Keybr-style workspace and keyboard, twenty-four themes
 manifest.json   PWA manifest: standalone desktop window, icons, colours
 sw.js           network-first service worker, neplit-v1 offline app shell
 assets/icon.svg keycap favicon and header mark (ने)
@@ -66,10 +66,13 @@ tools/make-icons.ps1    re-renders the PNG icons from assets/icon.svg
 - Above the passage sits a compact, left-aligned label/value block:
   `Metrics: Speed 0 wpm · Accuracy 100% · Score 0`, then `All keys:` followed
   inline by the confidence tiles — the characters both keymaps can type,
-  ordered by corpus frequency as compact 20 × 22 tiles (gap 3 px): muted grey =
-  untouched, amber = still learning, green = mastered, and the character being
-  practised right now carries a light outline. `Current key:` shows the active
-  tile with a quiet status hint (`Ready`, the layout name, or the mode).
+  ordered by corpus frequency as compact 20 × 22 tiles (gap 3 px, uppercase
+  badges in English practice) with a mastery progression: muted grey =
+  untouched, red = weak, teal/sage = progressing, emerald = mastered, and the
+  character being practised right now carries a light outline. Hovering a tile
+  shows its per-key speed (WPM), accuracy and confidence %. `Current key:`
+  shows the active tile with a quiet status hint (`Ready`, the layout name,
+  or the mode).
 - Like keybr, the passage starts blurred with a centred
   **“Click or press Enter to activate…”** button over it. Clicking the
   passage or pressing `Enter` focuses the drill, clears the blur and hides the
@@ -90,6 +93,15 @@ tools/make-icons.ps1    re-renders the PNG icons from assets/icon.svg
   right key is pressed. Backspace works in Adaptive, PSC Exam and Custom
   alike, unwinding keystrokes, tile records and word results so the live
   accuracy/WPM always describe the text as it stands.
+- Word spaces render as subtle middle dots (`being·balance·boulders`) in
+  `--muted` (toggleable as **Show space dots** in Settings, persisted as
+  `settings.showSpaceDots`), so boundaries stay crisp in every layout.
+- The passage block is movable like the keyboard: drag its slim top handle
+  to reposition it anywhere (clamped out of the right rail, persisted as
+  `settings.passagePos`; double-click the handle or press `Home` to centre
+  it again). Scrolling over the passage zooms the font 18–36 px around its
+  midpoint, synced with the Settings slider. Clicking the passage itself
+  still just focuses/activates typing.
 
 ## Word corpus
 
@@ -169,7 +181,7 @@ The last custom passage is remembered in `localStorage`.
 
 ## Themes
 
-Sixteen eye-friendly themes live behind a Monkeytype-style command palette in
+Twenty-four eye-friendly themes live behind a Monkeytype-style command palette in
 the right rail — the **Theme** item shows a small three-dot palette pill
 (canvas, accent, text) for the active theme:
 
@@ -191,6 +203,14 @@ the right rail — the **Theme** item shows a small three-dot palette pill
 | **Catppuccin Mocha** | `#1e1e2e` | pastel mauve and lavender |
 | **Tokyo Night** | `#1a1b26` | tokyo's blue night, cornflower accent |
 | **Keybr Classic Light** | `#ffffff` | paper white, calm blue accent |
+| **Zen Garden** | `#1f2623` | deep moss slate, bamboo accent |
+| **Matcha Mist** | `#252824` | warm stone, cream parchment, matcha leaf |
+| **Twilight Ink** | `#1e212b` | calm dusk indigo, lotus lavender |
+| **Sandstone Zen** | `#292521` | warm tatami sand, terracotta clay |
+| **Obsidian** | `#111214` | true OLED charcoal, ice cyan |
+| **Void Amber** | `#141316` | pitch slate, warm ash, amber glow |
+| **Abyssal Blue** | `#121820` | deep ocean, electric sky |
+| **Midnight Rose** | `#171318` | velvet noir, muted rose |
 
 Every theme is contrast-checked: body text (`--ink`) clears 7:1 on its own
 canvas, secondary text (`--muted`, `--faint`) clears 4.5:1 and the accent
@@ -203,14 +223,15 @@ that restores legibility.
 Open the picker with the **Theme** item (the last row of the compact rail),
 `Ctrl+Shift+P`, or `Esc` when no other dialog is open. It opens as a compact
 popover anchored beside the Theme trigger at the bottom-right. The search
-field filters all sixteen themes as you type, and hovering a row (or moving
+field filters all twenty-four themes as you type, and hovering a row (or moving
 the mouse over it) previews that theme live on the page — just like
 `↑`/`↓`, which also move the selection and live-preview it (the page and
 the window title bar follow instantly). Clicking a row or pressing `Enter`
 commits the previewed theme; `Esc` or clicking outside restores the theme
-that was active when the picker opened. The selected row is a flat ink
-fill — no accent stripe, no glowing ring — and the search field never
-paints a blue focus border.
+that was active when the picker opened. Switching themes crossfades surfaces
+over 220 ms (typing highlights and pointer drags are guarded from the
+transition). The selected row is a flat ink fill — no accent stripe, no
+glowing ring — and the search field never paints a blue focus border.
 
 Older theme ids (`classic`, `warm`, `slate`, `sage`, plus the short-lived
 `nordic` and `matcha`) are migrated to the closest current theme on load, and
@@ -305,19 +326,26 @@ runs without a service worker.
   circular accent ring (3 px border, up to 50 px diameter, no glow, never
   clipped by the keycap or row) centred over the target keycap rather than a
   flooded keycap, and the physical `F` and `J` keys carry subtle homing dots
-  in every layout. In Romanized mode,
+  in every layout. The `caps` keycap carries an accent badge whenever
+  CapsLock is on, and the **Key colors** setting (default on) toggles the
+  subtle finger-zone keycap tints. In Romanized mode,
   holding Shift (or reaching a key that needs Shift) flips every keycap: the
   shifted glyph moves to the centre, the unshifted glyph drops to the
   bottom-right corner, and the QWERTY letter stays top-left.
 - Drag the handle at the keyboard's bottom-right corner to resize it between
   420 and 960 px, or scroll the wheel over the keyboard (up grows, down
-  shrinks in 20 px steps). Key height and legend sizes scale with the width.
+  shrinks in 20 px steps). Wheel zoom is anchored to the shell's visual
+  centre — a centred keyboard stays centred (140 ms width transition, never
+  during grip drags), and a dragged keyboard shifts by half the size delta so
+  its centre does not move. Key height and legend sizes scale with the width.
   The chosen width is remembered in `localStorage` (`settings.keyboardWidth`).
   The shell is never rendered wider than the centred column, so it can never
   slide under the fixed rail.
   Keyboard focus on the handle plus Left/Right (or Home/End) nudges it too.
 - **Font size** in Settings scales the passage between 18 and 36 px (default
-  24 px desktop, 20 px on phones) and is stored as `settings.fontSize`. Every
+  24 px desktop, 20 px on phones) and is stored as `settings.fontSize`;
+  scrolling over the passage zooms it in 1 px steps around its midpoint.
+  Every
   change invalidates the text-width probe and reflows the visible lines
   immediately, so no word overflows or is orphaned. The line-height stays 1.9.
 - The keyboard can also be dragged anywhere on screen: hover its top edge to

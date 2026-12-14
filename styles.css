@@ -770,6 +770,375 @@ html[data-theme="paper-white"] {
   color-scheme: light;
 }
 
+
+html[data-theme="zen-garden"] {
+  --bg: #1f2623;
+  --surface: #29302d;
+  --surface-2: #333a37;
+  --surface-3: #3d4341;
+  --ink: #d8e2dc;
+  --ink-2: #c6cfca;
+  --muted: #929b96;
+  --faint: #878f8b;
+  --border: #4b534f;
+  --border-soft: #39403d;
+  --accent: #84a98c;
+  --accent-strong: #9ab8a1;
+  --accent-soft: #303c35;
+  --on-accent: #101318;
+  --err-fg: #e5685e;
+  --err-bg: rgba(229, 104, 94, 0.16);
+  --amber: #dfae54;
+  --amber-soft: rgba(223, 174, 84, 0.16);
+  --green: #8fc9a0;
+  --green-soft: rgba(143, 201, 160, 0.16);
+
+  --key-text: #d1dad5;
+  --key-border: rgba(216, 226, 220, 0.08);
+  --kb-qwerty: #a1aaa5;
+  --fz-1: #3d4e43;
+  --fz-2: #4e4c3a;
+  --fz-3: #3d4b51;
+  --fz-4: #4d4349;
+  --fz-5: #3d4955;
+  --fz-mod: #2e3532;
+
+  --tile-locked: #333a37;
+  --tile-locked-ink: #9da6a1;
+  --tile-learn: #d9a441;
+  --tile-learn-ink: #241c07;
+  --tile-done: #256b45;
+  --tile-done-ink: #eef7f0;
+
+  --overlay: rgba(8, 10, 12, 0.74);
+  --selection: #45584b;
+  --shadow-pop: 0 16px 40px -24px rgba(0, 0, 0, 0.78),
+    0 1px 2px rgba(0, 0, 0, 0.32);
+  color-scheme: dark;
+}
+
+html[data-theme="matcha-mist"] {
+  --bg: #252824;
+  --surface: #2f322e;
+  --surface-2: #393b38;
+  --surface-3: #424542;
+  --ink: #e6e4dc;
+  --ink-2: #d3d1ca;
+  --muted: #9d9d96;
+  --faint: #91918b;
+  --border: #535550;
+  --border-soft: #40423e;
+  --accent: #95b47a;
+  --accent-strong: #a8c292;
+  --accent-soft: #384033;
+  --on-accent: #101318;
+  --err-fg: #e5685e;
+  --err-bg: rgba(229, 104, 94, 0.16);
+  --amber: #dfae54;
+  --amber-soft: rgba(223, 174, 84, 0.16);
+  --green: #8fc9a0;
+  --green-soft: rgba(143, 201, 160, 0.16);
+
+  --key-text: #dedcd5;
+  --key-border: rgba(230, 228, 220, 0.08);
+  --kb-qwerty: #acaca5;
+  --fz-1: #414e44;
+  --fz-2: #524d3b;
+  --fz-3: #414c52;
+  --fz-4: #51434a;
+  --fz-5: #414956;
+  --fz-mod: #343733;
+
+  --tile-locked: #393b38;
+  --tile-locked-ink: #a8a7a1;
+  --tile-learn: #d9a441;
+  --tile-learn-ink: #241c07;
+  --tile-done: #256b45;
+  --tile-done-ink: #eef7f0;
+
+  --overlay: rgba(8, 10, 12, 0.74);
+  --selection: #505d45;
+  --shadow-pop: 0 16px 40px -24px rgba(0, 0, 0, 0.78),
+    0 1px 2px rgba(0, 0, 0, 0.32);
+  color-scheme: dark;
+}
+
+html[data-theme="twilight-ink"] {
+  --bg: #1e212b;
+  --surface: #282b35;
+  --surface-2: #32353e;
+  --surface-3: #3c3f48;
+  --ink: #d5d9e6;
+  --ink-2: #c3c7d3;
+  --muted: #9397a3;
+  --faint: #868a96;
+  --border: #4a4d58;
+  --border-soft: #383b45;
+  --accent: #9d8df1;
+  --accent-strong: #afa2f4;
+  --accent-soft: #34334d;
+  --on-accent: #101318;
+  --err-fg: #e5685e;
+  --err-bg: rgba(229, 104, 94, 0.16);
+  --amber: #dfae54;
+  --amber-soft: rgba(223, 174, 84, 0.16);
+  --green: #8fc9a0;
+  --green-soft: rgba(143, 201, 160, 0.16);
+
+  --key-text: #ced2df;
+  --key-border: rgba(213, 217, 230, 0.08);
+  --kb-qwerty: #9ea2ae;
+  --fz-1: #3d4b47;
+  --fz-2: #4e493e;
+  --fz-3: #3c4856;
+  --fz-4: #4d404d;
+  --fz-5: #3d4659;
+  --fz-mod: #2d303a;
+
+  --tile-locked: #32353e;
+  --tile-locked-ink: #9ca0ab;
+  --tile-learn: #d9a441;
+  --tile-learn-ink: #241c07;
+  --tile-done: #256b45;
+  --tile-done-ink: #eef7f0;
+
+  --overlay: rgba(8, 10, 12, 0.74);
+  --selection: #4e4a76;
+  --shadow-pop: 0 16px 40px -24px rgba(0, 0, 0, 0.78),
+    0 1px 2px rgba(0, 0, 0, 0.32);
+  color-scheme: dark;
+}
+
+html[data-theme="sandstone-zen"] {
+  --bg: #292521;
+  --surface: #332f2b;
+  --surface-2: #3c3935;
+  --surface-3: #46423f;
+  --ink: #e8e0d5;
+  --ink-2: #d5cdc3;
+  --muted: #a19b92;
+  --faint: #948e86;
+  --border: #57524c;
+  --border-soft: #443f3a;
+  --accent: #c98a63;
+  --accent-strong: #d39f7f;
+  --accent-soft: #44362c;
+  --on-accent: #101318;
+  --err-fg: #e5685e;
+  --err-bg: rgba(229, 104, 94, 0.16);
+  --amber: #dfae54;
+  --amber-soft: rgba(223, 174, 84, 0.16);
+  --green: #8fc9a0;
+  --green-soft: rgba(143, 201, 160, 0.16);
+
+  --key-text: #e0d9ce;
+  --key-border: rgba(232, 224, 213, 0.08);
+  --kb-qwerty: #afa89f;
+  --fz-1: #434d42;
+  --fz-2: #544c39;
+  --fz-3: #424b50;
+  --fz-4: #534248;
+  --fz-5: #434854;
+  --fz-mod: #383430;
+
+  --tile-locked: #3c3935;
+  --tile-locked-ink: #aaa49b;
+  --tile-learn: #d9a441;
+  --tile-learn-ink: #241c07;
+  --tile-done: #256b45;
+  --tile-done-ink: #eef7f0;
+
+  --overlay: rgba(8, 10, 12, 0.74);
+  --selection: #664b3a;
+  --shadow-pop: 0 16px 40px -24px rgba(0, 0, 0, 0.78),
+    0 1px 2px rgba(0, 0, 0, 0.32);
+  color-scheme: dark;
+}
+
+html[data-theme="obsidian"] {
+  --bg: #111214;
+  --surface: #1c1d1f;
+  --surface-2: #262729;
+  --surface-3: #313234;
+  --ink: #e2e4e9;
+  --ink-2: #cdcfd4;
+  --muted: #888a8d;
+  --faint: #7e7f83;
+  --border: #434447;
+  --border-soft: #2e2f32;
+  --accent: #56b6c2;
+  --accent-strong: #74c3cd;
+  --accent-soft: #1d2e32;
+  --on-accent: #101318;
+  --err-fg: #e5685e;
+  --err-bg: rgba(229, 104, 94, 0.16);
+  --amber: #dfae54;
+  --amber-soft: rgba(223, 174, 84, 0.16);
+  --green: #8fc9a0;
+  --green-soft: rgba(143, 201, 160, 0.16);
+
+  --key-text: #dadce0;
+  --key-border: rgba(226, 228, 233, 0.08);
+  --kb-qwerty: #a3a5a9;
+  --fz-1: #36423b;
+  --fz-2: #464132;
+  --fz-3: #354049;
+  --fz-4: #463741;
+  --fz-5: #363d4d;
+  --fz-mod: #212224;
+
+  --tile-locked: #262729;
+  --tile-locked-ink: #8d8f93;
+  --tile-learn: #d9a441;
+  --tile-learn-ink: #241c07;
+  --tile-done: #256b45;
+  --tile-done-ink: #eef7f0;
+
+  --overlay: rgba(8, 10, 12, 0.74);
+  --selection: #2b5056;
+  --shadow-pop: 0 16px 40px -24px rgba(0, 0, 0, 0.78),
+    0 1px 2px rgba(0, 0, 0, 0.32);
+  color-scheme: dark;
+}
+
+html[data-theme="void-amber"] {
+  --bg: #141316;
+  --surface: #1f1e20;
+  --surface-2: #29282b;
+  --surface-3: #343335;
+  --ink: #dfd9d0;
+  --ink-2: #cbc5bd;
+  --muted: #8e8a86;
+  --faint: #84807c;
+  --border: #454343;
+  --border-soft: #302f30;
+  --accent: #e5a93b;
+  --accent-strong: #eab85e;
+  --accent-soft: #382d1c;
+  --on-accent: #101318;
+  --err-fg: #e5685e;
+  --err-bg: rgba(229, 104, 94, 0.16);
+  --amber: #dfae54;
+  --amber-soft: rgba(223, 174, 84, 0.16);
+  --green: #8fc9a0;
+  --green-soft: rgba(143, 201, 160, 0.16);
+
+  --key-text: #d7d1c9;
+  --key-border: rgba(223, 217, 208, 0.08);
+  --kb-qwerty: #a29e98;
+  --fz-1: #37433c;
+  --fz-2: #484233;
+  --fz-3: #37404a;
+  --fz-4: #473842;
+  --fz-5: #373e4e;
+  --fz-mod: #242326;
+
+  --tile-locked: #29282b;
+  --tile-locked-ink: #94908c;
+  --tile-learn: #d9a441;
+  --tile-learn-ink: #241c07;
+  --tile-done: #256b45;
+  --tile-done-ink: #eef7f0;
+
+  --overlay: rgba(8, 10, 12, 0.74);
+  --selection: #634c24;
+  --shadow-pop: 0 16px 40px -24px rgba(0, 0, 0, 0.78),
+    0 1px 2px rgba(0, 0, 0, 0.32);
+  color-scheme: dark;
+}
+
+html[data-theme="abyssal-blue"] {
+  --bg: #121820;
+  --surface: #1d222a;
+  --surface-2: #272d34;
+  --surface-3: #32373e;
+  --ink: #d6e0eb;
+  --ink-2: #c2ccd7;
+  --muted: #88909a;
+  --faint: #7c848e;
+  --border: #414851;
+  --border-soft: #2d343c;
+  --accent: #4ea8de;
+  --accent-strong: #6eb8e4;
+  --accent-soft: #1c3040;
+  --on-accent: #101318;
+  --err-fg: #e5685e;
+  --err-bg: rgba(229, 104, 94, 0.16);
+  --amber: #dfae54;
+  --amber-soft: rgba(223, 174, 84, 0.16);
+  --green: #8fc9a0;
+  --green-soft: rgba(143, 201, 160, 0.16);
+
+  --key-text: #ced8e3;
+  --key-border: rgba(214, 224, 235, 0.08);
+  --kb-qwerty: #9ba4ae;
+  --fz-1: #364641;
+  --fz-2: #474538;
+  --fz-3: #364350;
+  --fz-4: #463b47;
+  --fz-5: #364153;
+  --fz-mod: #22282f;
+
+  --tile-locked: #272d34;
+  --tile-locked-ink: #8e97a0;
+  --tile-learn: #d9a441;
+  --tile-learn-ink: #241c07;
+  --tile-done: #256b45;
+  --tile-done-ink: #eef7f0;
+
+  --overlay: rgba(8, 10, 12, 0.74);
+  --selection: #294f68;
+  --shadow-pop: 0 16px 40px -24px rgba(0, 0, 0, 0.78),
+    0 1px 2px rgba(0, 0, 0, 0.32);
+  color-scheme: dark;
+}
+
+html[data-theme="midnight-rose"] {
+  --bg: #171318;
+  --surface: #211e22;
+  --surface-2: #2c282d;
+  --surface-3: #363337;
+  --ink: #e6dce2;
+  --ink-2: #d1c8ce;
+  --muted: #918a8f;
+  --faint: #857e83;
+  --border: #494348;
+  --border-soft: #342f34;
+  --accent: #d4728c;
+  --accent-strong: #dc8ba1;
+  --accent-soft: #37232c;
+  --on-accent: #101318;
+  --err-fg: #e5685e;
+  --err-bg: rgba(229, 104, 94, 0.16);
+  --amber: #dfae54;
+  --amber-soft: rgba(223, 174, 84, 0.16);
+  --green: #8fc9a0;
+  --green-soft: rgba(143, 201, 160, 0.16);
+
+  --key-text: #ded4da;
+  --key-border: rgba(230, 220, 226, 0.08);
+  --kb-qwerty: #a8a0a5;
+  --fz-1: #39433d;
+  --fz-2: #4a4234;
+  --fz-3: #39404b;
+  --fz-4: #493843;
+  --fz-5: #393e4f;
+  --fz-mod: #272328;
+
+  --tile-locked: #2c282d;
+  --tile-locked-ink: #989096;
+  --tile-learn: #d9a441;
+  --tile-learn-ink: #241c07;
+  --tile-done: #256b45;
+  --tile-done-ink: #eef7f0;
+
+  --overlay: rgba(8, 10, 12, 0.74);
+  --selection: #5f3744;
+  --shadow-pop: 0 16px 40px -24px rgba(0, 0, 0, 0.78),
+    0 1px 2px rgba(0, 0, 0, 0.32);
+  color-scheme: dark;
+}
+
 * { box-sizing: border-box; }
 
 html, body {
@@ -785,7 +1154,8 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  transition: background-color 0.2s var(--ease), color 0.2s var(--ease);
+  transition: background-color 220ms ease, color 220ms ease,
+    border-color 220ms ease, fill 220ms ease;
 }
 
 ::selection { background: var(--selection); }
@@ -1105,11 +1475,17 @@ body {
   transition: color 0.2s var(--ease);
 }
 
-.char.learn { background: var(--tile-learn); }
-.char.learn .char-glyph { color: var(--tile-learn-ink); }
+/* Mastery progression: muted (unlearned) -> weak red -> progressing
+   teal/sage -> mastered emerald. Solid tones keep glyph contrast >= 4.5:1
+   on both light and dark canvases. */
+.char.weak { background: #a84a44; }
+.char.weak .char-glyph { color: #fff1ee; }
 
-.char.master { background: var(--tile-done); }
-.char.master .char-glyph { color: var(--tile-done-ink); }
+.char.learn { background: #35705f; }
+.char.learn .char-glyph { color: #eef7f2; }
+
+.char.master { background: #1c6e46; }
+.char.master .char-glyph { color: #eef7f0; }
 
 /* subtle outline on the character being practised right now */
 .char.current {
@@ -1153,6 +1529,56 @@ body {
   color: var(--muted);
   box-shadow: inset 0 0 0 1.5px var(--border);
 }
+
+/* Progression-key confidence bar: how close the weakest/newest unlocked key
+   is to the target speed (full width = confidence 1.0, i.e. mastered pace). */
+.current-progress {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.current-progress-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.18s var(--ease), background-color 0.18s var(--ease);
+}
+
+.current-progress-fill.weak { background: #a84a44; }
+.current-progress-fill.learn { background: #35705f; }
+.current-progress-fill.master { background: #1c6e46; }
+
+/* ---------------------------------------------------------------- round focus */
+/* One-line post-round diagnostic below the passage: the top two slowest or
+   most mistyped characters/conjuncts from the finished round. It stays put
+   while the next round runs and is replaced when that round finishes. */
+.round-focus {
+  position: relative;
+  z-index: 3;
+  width: fit-content;
+  max-width: 820px;
+  margin: 8px auto 0;
+  padding: 4px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.round-focus[hidden] { display: none; }
 
 /* ---------------------------------------------------------------- exam bar */
 
@@ -1273,6 +1699,61 @@ body {
   min-height: 0;
 }
 
+/* Passage drag handle: a slim strip in the gap above the passage, mirroring
+   the keyboard grip. It never overlaps the text, so clicking the passage to
+   activate typing is unaffected. */
+.passage-drag {
+  position: absolute;
+  left: 0;
+  top: -13px;
+  width: 100%;
+  height: 12px;
+  z-index: 6;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.passage-drag::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 36px;
+  height: 3px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: var(--faint);
+  opacity: 0;
+  transition: background 0.18s var(--ease), opacity 0.18s var(--ease);
+}
+
+.typing:hover .passage-drag::before,
+.passage-drag:focus-visible::before,
+body.passage-moving .passage-drag::before {
+  background: var(--accent);
+  opacity: 0.9;
+}
+
+.passage-drag:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* Free placement: once dragged, the passage block is pinned to the viewport
+   below the option rail (z-index 40), like the placed keyboard. */
+.typing.passage-placed {
+  position: fixed;
+  margin: 0;
+  z-index: 25;
+}
+
+body.passage-moving,
+body.passage-moving * { cursor: grabbing !important; }
+
 .text-window {
   position: relative;
   width: 100%;
@@ -1306,7 +1787,7 @@ body.layout-english .text-window {
 body.layout-english .char-glyph {
   font-family: var(--font-mono);
   font-size: 11.5px;
-  text-transform: lowercase;
+  text-transform: uppercase;
 }
 
 body.layout-english .key-tile {
@@ -1318,7 +1799,13 @@ body.layout-english .key-tile {
   font-size: 12px;
 }
 
-body.layout-english .g.space::before { font-size: 0.62em; }
+body.layout-english .g.space::before {
+  font-size: 0.62em;
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+body.space-dots-off .g.space::before { display: none; }
 
 .line {
   display: block;
@@ -1503,6 +1990,19 @@ body.hints-off .keyboard-section { display: none; }
   z-index: 30;
 }
 
+/* Centre-anchored wheel zoom: the width transition is switched on only for
+   the wheel step itself. Grip resizing and shell dragging never carry the
+   class (and the body guards below kill transitions outright), so pointer
+   dragging stays 1:1. */
+#kbShell.kb-zooming {
+  transition: width 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms ease, color 220ms ease,
+    border-color 220ms ease, fill 220ms ease;
+}
+
+body.kb-resizing #kbShell,
+body.kb-moving #kbShell { transition: none; }
+
 /* Top drag strip - full width, sits in the shell's top padding above the
    number row. Only the centred pill is painted, and it appears on hover. */
 .kb-drag {
@@ -1645,6 +2145,27 @@ body.kb-moving * { cursor: grabbing !important; }
   z-index: 2;
 }
 
+/* CapsLock badge: a dot in the caps keycap corner whenever CapsLock is on. */
+.key .caps-dot {
+  display: none;
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.key.caps.caps-on .caps-dot { display: block; }
+
+.key.caps.caps-on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
 .key .klatin:empty,
 .key .kshift:empty { display: none; }
 
@@ -1660,6 +2181,17 @@ body.kb-moving * { cursor: grabbing !important; }
 .key.z-rr { background: var(--fz-2); }
 .key.z-rp { background: var(--fz-1); }
 .key.z-th { background: var(--fz-mod); }
+
+/* Key Colors toggle off: every keycap falls back to the plain modifier tone. */
+body.key-colors-off .key.z-lp,
+body.key-colors-off .key.z-lr,
+body.key-colors-off .key.z-lm,
+body.key-colors-off .key.z-li,
+body.key-colors-off .key.z-ri,
+body.key-colors-off .key.z-rm,
+body.key-colors-off .key.z-rr,
+body.key-colors-off .key.z-rp,
+body.key-colors-off .key.z-th { background: var(--fz-mod); }
 
 .key.pressed {
   transform: translateY(1px);
@@ -2558,6 +3090,40 @@ body.modal-open { overflow: hidden; }
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ------------------------------------------------- theme crossfade */
+/* Monkeytype-style theme switching: surfaces crossfade over 220ms instead of
+   snapping. Typing highlights (.g caret/typed colours) keep their own fast
+   transitions above, and pointer dragging kills shell transitions outright
+   so moves and grip resizes stay 1:1 with no lag. */
+.stage,
+#textWindow,
+.rail {
+  transition: background-color 220ms ease, color 220ms ease,
+    border-color 220ms ease, fill 220ms ease;
+}
+
+#kbShell {
+  transition: background-color 220ms ease, color 220ms ease,
+    border-color 220ms ease, fill 220ms ease;
+}
+
+.key {
+  transition: background-color 220ms ease, color 220ms ease,
+    border-color 220ms ease, fill 220ms ease,
+    transform 90ms ease, box-shadow 120ms ease;
+}
+
+.char,
+.key-tile,
+.tile {
+  transition: background-color 220ms ease, color 220ms ease,
+    border-color 220ms ease, fill 220ms ease, box-shadow 160ms ease;
+}
+
+body.kb-moving .key,
+body.kb-resizing .key,
+body.passage-moving .key { transition: none; }
 
 /* ---------------------------------------------------------------- responsive */
 
