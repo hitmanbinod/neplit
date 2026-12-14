@@ -780,6 +780,7 @@ body {
 
 .text-window {
   position: relative;
+  width: 100%;
   max-width: 820px;
   margin: 0 auto;
   font-family: var(--font-ne);
@@ -790,7 +791,7 @@ body {
   color: var(--faint);
   user-select: none;
   -webkit-user-select: none;
-  min-height: calc(3 * var(--lh-ne) * 1em);
+  height: calc(3 * var(--lh-ne) * 1em);
   overflow: hidden;
 }
 

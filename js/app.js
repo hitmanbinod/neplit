@@ -362,7 +362,9 @@
 
   function lineBudget() {
     var w = el.textWindow.clientWidth || 620;
-    return Math.max(200, w * 0.94);
+    /* Keep 24px of slack so a shaped Devanagari word can never be pushed onto
+       an extra wrapped row when the viewport (fullscreen) changes. */
+    return Math.max(200, w - 24);
   }
 
   /* --------------------------------------------------------- line building */
@@ -578,7 +580,9 @@
     return clustersFromWords(words);
   }
 
-  function currentLine() { return session ? session.lines[1] : null; }
+  function currentLine() {
+    return session ? session.lines[session.activeLine || 0] : null;
+  }
   function currentCluster() {
     var line = currentLine();
     return line ? line[session.clusterIndex] || null : null;
@@ -587,17 +591,18 @@
   /* ------------------------------------------------------------- rendering */
 
   function renderLines() {
+    var active = session.activeLine || 0;
     var frag = document.createDocumentFragment();
     session.lines.forEach(function (line, li) {
       var row = document.createElement('div');
-      row.className = 'line ' + (li === 0 ? 'prev' : li === 1 ? 'current' : 'next');
+      row.className = 'line ' + (li < active ? 'prev' : li === active ? 'current' : 'next');
       line.forEach(function (cl, ci) {
         var span = document.createElement('span');
         span.className = 'g';
         if (cl.text === ' ') span.classList.add('space');
         if (cl.done) span.classList.add('done');
         if (cl.error) span.classList.add('error');
-        if (li === 1 && ci === session.clusterIndex) span.classList.add('current');
+        if (li === active && ci === session.clusterIndex) span.classList.add('current');
         span.textContent = cl.text;
         row.appendChild(span);
       });
@@ -606,6 +611,81 @@
     el.textWindow.textContent = '';
     el.textWindow.appendChild(frag);
     updateCurrentKey();
+  }
+
+  /* -------------------------------------------------------- passage reflow */
+  /* Window resizes and fullscreen switches can change the passage width after
+     the three lines were built. Rebuild them from the word under the caret,
+     reusing the live cluster objects so typed state and session stats stay
+     intact. */
+
+  function currentWordStart(line, ci) {
+    if (!line || !line.length) return 0;
+    var idx = Math.max(0, Math.min(ci, line.length - 1));
+    /* On a space, keep the word before it so the caret stays in the gap. */
+    if (line[idx].text === ' ' && idx > 0) idx--;
+    var id = line[idx].wordId;
+    if (id == null) return idx;
+    while (idx > 0 && line[idx - 1].wordId === id) idx--;
+    return idx;
+  }
+
+  /* Group clusters into word chunks, each carrying its trailing separator. */
+  function wordChunks(clusters) {
+    var chunks = [];
+    var current = null;
+    clusters.forEach(function (cl) {
+      var isSpace = cl.text === ' ' && cl.wordId == null;
+      if (!current) current = { clusters: [], text: '' };
+      current.clusters.push(cl);
+      current.text += cl.text;
+      if (isSpace) {
+        chunks.push(current);
+        current = null;
+      }
+    });
+    if (current) chunks.push(current);
+    return chunks;
+  }
+
+  function reflowLines() {
+    if (!session || !session.lines.length) return;
+    var active = session.activeLine || 0;
+    if (active >= session.lines.length) active = session.activeLine = 0;
+    var line = session.lines[active];
+    if (!line) return;
+
+    var start = currentWordStart(line, session.clusterIndex);
+    var gathered = line.slice(start);
+    for (var i = active + 1; i < session.lines.length; i++) {
+      gathered = gathered.concat(session.lines[i]);
+    }
+
+    var budget = lineBudget();
+    var rebuilt = [];
+    var cur = [];
+    var width = 0;
+
+    wordChunks(gathered).forEach(function (chunk) {
+      var add = measure(chunk.text);
+      if (cur.length && width + add > budget) {
+        /* Chunks carry their trailing separator, so a word that does not fit
+           moves to the next line with all of its clusters intact. */
+        rebuilt.push(cur);
+        cur = [];
+        width = 0;
+      }
+      cur = cur.concat(chunk.clusters);
+      width += add;
+    });
+    if (cur.length) rebuilt.push(cur);
+
+    session.lines = session.lines.slice(0, active).concat(rebuilt);
+    session.clusterIndex = Math.max(0, session.clusterIndex - start);
+    while (session.lines.length < 3) session.lines.push(makeLine());
+
+    renderLines();
+    updateHints();
   }
 
   /* The code point the next keystroke completes. Shown as a live tile in the
@@ -685,9 +765,17 @@
     session.clusterIndex++;
     var line = currentLine();
     if (line && session.clusterIndex >= line.length) {
-      session.lines.shift();
-      session.lines.push(makeLine());
+      if ((session.activeLine || 0) === 0) {
+        /* Line 1 is done: it stays as the muted top row and Line 2 becomes
+           active in the middle. */
+        session.activeLine = 1;
+      } else {
+        /* Line 2 is done: scroll Line 1 out, the finished line becomes the
+           muted top row and the next line takes the active slot. */
+        session.lines.shift();
+      }
       session.clusterIndex = 0;
+      while (session.lines.length < 3) session.lines.push(makeLine());
     }
     renderLines();
     updateHints();
@@ -1536,21 +1624,15 @@
 
   function newText() {
     session = {
-      lines: [], clusterIndex: 0, started: false, startTime: 0,
+      lines: [], activeLine: 0, clusterIndex: 0, started: false, startTime: 0,
       lastActivity: 0, correctKeys: 0, wrongKeys: 0, lastWord: '',
       words: {}, wordsCorrect: 0, wordsWrong: 0, nextWordId: 0
     };
-    if (isCustom()) {
-      /* The first line slot is the faded lead-in above the active line and is
-         never typed. Custom passages start on the active line instead. */
-      session.lines.push([]);
-      session.lines.push(makeLine());
-      session.lines.push(makeLine());
-    } else {
-      session.lines.push(makeLine());
-      session.lines.push(makeLine());
-      session.lines.push(makeLine());
-    }
+    /* Every mode starts with the caret on Line 1 (top row); Lines 2 and 3
+       below are the upcoming words. No dummy lead-in line. */
+    session.lines.push(makeLine());
+    session.lines.push(makeLine());
+    session.lines.push(makeLine());
     renderLines();
     updateHints();
     updateMetrics();
@@ -2311,6 +2393,36 @@
       else if (e.key === 'ArrowDown') { e.preventDefault(); nudgeKeyboardPosition(0, step); }
       else if (e.key === 'Home' || e.key === 'Enter') { e.preventDefault(); resetKeyboardPosition(); }
     });
+  }
+
+  /* Passage reflow: a width/font change from window resize or fullscreen
+     rebuilds the three visible lines from the current word without resetting
+     progress. */
+  if (el.textWindow) {
+    var passageWidth = el.textWindow.clientWidth;
+    var passageFont = window.getComputedStyle(el.textWindow).fontSize;
+    var passageTimer = 0;
+
+    var schedulePassageReflow = function () {
+      if (!el.textWindow) return;
+      var w = el.textWindow.clientWidth;
+      var fs = window.getComputedStyle(el.textWindow).fontSize;
+      if (Math.abs(w - passageWidth) < 1 && fs === passageFont) return;
+      passageWidth = w;
+      passageFont = fs;
+      clearMeasureCache();
+      clearTimeout(passageTimer);
+      passageTimer = setTimeout(function () {
+        if (!session) return;
+        clearMeasureCache();
+        reflowLines();
+      }, 120);
+    };
+
+    if (window.ResizeObserver) {
+      new ResizeObserver(schedulePassageReflow).observe(el.textWindow);
+    }
+    window.addEventListener('resize', schedulePassageReflow, { passive: true });
   }
 
   el.targetWpm.addEventListener('input', function () {
