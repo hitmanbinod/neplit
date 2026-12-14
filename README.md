@@ -5,16 +5,16 @@ A small, offline Nepali typing tutor in the spirit of keybr.com. Open
 
 ```
 index.html      character strip, metrics, typing area, exam bar, keyboard
-styles.css      flat Keybr-style workspace and keyboard, six themes
+styles.css      flat Keybr-style workspace and keyboard, sixteen themes
 manifest.json   PWA manifest: standalone desktop window, icons, colours
 sw.js           network-first service worker, neplit-v1 offline app shell
 assets/icon.svg keycap favicon and header mark (ने)
 assets/icon-192.png, assets/icon-512.png  PWA icons rendered from icon.svg
-js/layouts.js   traditional (Preeti-compatible) and MPP Romanized key maps
-js/words.js     ~1,450 PSC exam words and phrases, grouped by topic
+js/layouts.js   traditional (Preeti-compatible), MPP Romanized and English QWERTY key maps
+js/words.js     ~1,450 PSC exam words and phrases, plus 420 English practice words
 js/exam.js      60 PSC administrative sentences for Exam Mode
 js/app.js       state, adaptive text, exam clock, input handling, persistence
-tools/verify-corpus.js  checks the corpus and exam bank against both keymaps
+tools/verify-corpus.js  checks both Nepali keymaps, the exam bank and the English list
 tools/make-icons.ps1    re-renders the PNG icons from assets/icon.svg
 ```
 
@@ -28,7 +28,12 @@ tools/make-icons.ps1    re-renders the PNG icons from assets/icon.svg
   physical key, with a second layer on Shift (`q` = ट / ठ, `k` = क / ख,
   `a` = ा / आ). There is no phonetic transliteration. A clean profile starts
   on the Romanized home row (`ा` `स` `द` `उ` `ग` `ह` `ज` `क` `ल`); switch to
-  Traditional any time from Settings → Keyboard layout.
+  Traditional any time from the **Layout** block in the right rail.
+- **English QWERTY** is a strict 1:1 physical letter map for English practice.
+  Adaptive mode unlocks keys in a beginner-friendly order (`e n i t r l s a o u`
+  first), with the same confidence tiles, next-key ring, WPM and accuracy as
+  Nepali. English progress is stored separately, so it never overwrites the
+  Devanagari confidence map.
 - Conjunct clusters are decomposed into their real keystrokes and taught
   step by step: `क्ष` = क → ् → ष (`k`, `/`, `z`), `ज्ञ` = ज → ् → ञ
   (`j`, `/`, Shift+`y`), `त्र` = त → ् → र (`t`, `/`, `r`).
@@ -36,14 +41,55 @@ tools/make-icons.ps1    re-renders the PNG icons from assets/icon.svg
   is typed and scored as one unit, key by key.
 - A wrong key marks that cluster red and moves on, like keybr.
 - Progress, settings and best scores live in `localStorage` under
-  `nepali-typing-tutor-v1`.
-- The screen is deliberately quiet: one centred metrics line
-  (`Speed 0 wpm · Accuracy 100% · Score 0 · Current आ`) above the passage,
-  then the **All keys** strip — the characters both keymaps can type, ordered
-  by corpus frequency as compact 20 × 22 tiles: muted grey = untouched,
-  amber = still learning, green = mastered, and the character being practised
-  right now carries a light outline. The **Current** tile in the metrics line
-  repeats that glyph next to the live target-speed status.
+  `nepali-typing-tutor-v1`. Unlocked-key confidence is kept per layout in
+  `progress.romanized`, `progress.traditional` and `progress.english`, so
+  English practice never overwrites Nepali progress (or the reverse). Profiles
+  saved by an older build keep their single `chars` map, which is migrated
+  into both Nepali layouts on load.
+- The screen is deliberately quiet and follows keybr's hierarchy. The typing
+  canvas (metrics, passage and keyboard) is one 820 px column centred exactly
+  in the viewport (`margin: 0 auto` between `left: 0` and `right: 0`); the
+  brand is pinned top-left and a compact 124 px rail is pinned to the top
+  right (36 px from the top, 18 px from the edge), so the rail never pushes
+  the column off-centre and never covers the keyboard. The rail holds
+  **Adaptive / PSC Exam / Custom**, the quick **Layout** switch
+  (Romanized / Traditional / English), the **Typing** behaviour switch
+  (Monkeytype / Keybr) and **Hints / Settings / Theme** as plain borderless
+  text rows — muted grey when inactive, bright and slightly bolder when
+  active, with no fill, border or accent bar. **Theme** sits at the very
+  bottom of the rail with its three-dot swatch tight against the label.
+  There is no footer. Below 1024 px the rail folds back into a horizontal
+  strip under the brand.
+- The column starts at the top of the viewport (`padding: 36px 20px 28px`) with
+  26 px between the metadata block, the passage and the keyboard, so nothing
+  floats in a sea of empty space.
+- Above the passage sits a compact, left-aligned label/value block:
+  `Metrics: Speed 0 wpm · Accuracy 100% · Score 0`, then `All keys:` followed
+  inline by the confidence tiles — the characters both keymaps can type,
+  ordered by corpus frequency as compact 20 × 22 tiles (gap 3 px): muted grey =
+  untouched, amber = still learning, green = mastered, and the character being
+  practised right now carries a light outline. `Current key:` shows the active
+  tile with a quiet status hint (`Ready`, the layout name, or the mode).
+- Like keybr, the passage starts blurred with a centred
+  **“Click or press Enter to activate…”** button over it. Clicking the
+  passage or pressing `Enter` focuses the drill, clears the blur and hides the
+  button; typing any character does the same.
+- Untyped characters are all muted (`--muted`). A character only turns bright
+  ink as it is typed correctly, coral (`--err`) when typed wrongly, and the
+  underline caret marks the one character still to type.
+- Adaptive practice defaults to finite **2-Line Rounds** (about 16–22 words,
+  persisted as `settings.passageMode`): finishing the two-line block records
+  the round's speed, accuracy and score, updates the confidence tiles, shows
+  a brief round summary pill, and immediately loads the next block. Switch to
+  **Endless** in Settings for the older three-line scrolling passage.
+- **Typing behaviour** (Settings or the rail, persisted as
+  `settings.typingBehavior`) picks the strictness: **Monkeytype — Flow**
+  (default) marks a wrong key in coral and advances, Space commits a word
+  even with errors, and Backspace edits back across words; **Keybr — Stop on
+  Error** flashes the wrong character and holds the caret there until the
+  right key is pressed. Backspace works in Adaptive, PSC Exam and Custom
+  alike, unwinding keystrokes, tile records and word results so the live
+  accuracy/WPM always describe the text as it stands.
 
 ## Word corpus
 
@@ -60,7 +106,11 @@ excludes the independent vowels `ऐ` and `ऊ`, the letters `ङ` and `ळ`, an
 ASCII punctuation. Write rupees as `रु` (not `रु.`) and end sentences with
 the danda `।`; Romanized `.` produces `।` by design.
 
-Run the guard after editing the list:
+`js/words.js` also exports `NT.ENGLISH_WORDS`: 420 curated lowercase English
+words covering all 26 letters, including the rare `q`, `x`, `j` and `z` keys.
+They are only used when the English QWERTY layout is active.
+
+Run the guard after editing either list:
 
 ```
 node tools/verify-corpus.js
@@ -68,15 +118,18 @@ node tools/verify-corpus.js
 
 It fails if any character cannot be produced by a keymap, if a word or exam
 sentence cannot be fully decomposed into keystrokes, if entries are
-duplicated, if fewer than 1,000 entries remain, or if the exam bank is too
-small or badly formatted.
+duplicated, if fewer than 1,000 Nepali entries remain, if the exam bank is too
+small or badly formatted, or if an English word is not lowercase `a-z` / not
+typeable on the QWERTY map.
 
 ## PSC Exam Mode
 
-Switch between **Adaptive** and **PSC Exam** in the top bar (or in Settings).
+Switch between **Adaptive** and **PSC Exam** in the right rail (or in Settings).
 Exam mode streams continuous Lok Sewa Aayog–style administrative prose from
 `js/exam.js` instead of the adaptive word drill: no letter unlocking, no
-skipped clauses, just a steady run of official sentences.
+skipped clauses, just a steady run of official sentences. The PSC bank is
+Nepali prose, so choosing the English layout leaves the exam and returns to
+Adaptive practice.
 
 - A large `05:00` countdown sits above the typing area. Pick 1, 2 or 5
   minutes with the presets next to it. The clock starts on the first
@@ -88,26 +141,26 @@ skipped clauses, just a steady run of official sentences.
   **90% accuracy**, matching the Gazetted / Non-Gazetted IT practical exam.
 - Closing the card leaves a **Result** button in the exam bar; **Try again**
   restarts the same duration, and **Adaptive practice** switches back.
-- Backspace, Delete, Enter and paste are disabled during the exam so the
-  score reflects typed keystrokes only. A word counts as correct only when
-  all of its clusters are typed correctly.
-- **Show keyboard hints** in Settings (or the keyboard icon in the top bar)
-  hides the on-screen keyboard and the next-key highlight for exam-hall
-  conditions; the choice is remembered.
+- Delete, Enter-to-type and paste are disabled during the exam. Backspace
+  edits like everywhere else — unwinding the keystroke, progress record and
+  word result it removes — so the score always reflects the text as typed.
+  A word counts as correct only when all of its clusters are typed correctly.
+- **Show keyboard hints** in Settings (or **Hints** in the right rail) hides
+  the on-screen keyboard and the next-key highlight for exam-hall conditions;
+  the choice is remembered.
 
 ## Custom text
 
-Pick **Custom** in the top bar (or Settings) to practise your own passage.
-Paste Nepali text into the modal, choose whether the passage should loop,
-and press **Start practice**. Before the text reaches the typing stage it is
-cleaned up:
+Pick **Custom** in the right rail (or Settings) to practise your own passage.
+Paste text into the modal, choose whether the passage should loop, and press
+**Start practice**. Before the text reaches the typing stage it is cleaned up:
 
 - curly quotes become straight quotes, en/em dashes become `-`, and runs of
   whitespace or newlines collapse into single spaces;
-- every remaining character is checked against the active keymap (Traditional
-  or Romanized); anything the layout cannot type, such as Latin letters or
-  ASCII digits, is removed, and a one-line note reports how many characters
-  were dropped.
+- every remaining character is checked against the active keymap (Romanized,
+  Traditional or English QWERTY); anything the layout cannot type, such as
+  Devanagari in English mode or Latin in a Nepali layout, is removed, and a
+  one-line note reports how many characters were dropped.
 
 Live speed, accuracy and score are tracked as you type. When a non-looping
 passage ends, a compact summary shows speed, accuracy, score and time with
@@ -116,9 +169,9 @@ The last custom passage is remembered in `localStorage`.
 
 ## Themes
 
-Six eye-friendly themes live behind a Monkeytype-style command palette in
-the top bar — the compact trigger shows the active theme name and a small
-three-dot palette pill (canvas, accent, text):
+Sixteen eye-friendly themes live behind a Monkeytype-style command palette in
+the right rail — the **Theme** item shows a small three-dot palette pill
+(canvas, accent, text) for the active theme:
 
 | Theme | Canvas | Mood |
 | --- | --- | --- |
@@ -128,19 +181,42 @@ three-dot palette pill (canvas, accent, text):
 | **Nordic Mist** | `#242933` | cool blue-grey dark, teal accent |
 | **Olive Sage** | `#e8ede7` | low-glare green paper, forest accent |
 | **Solar Dusk** | `#1c242b` | deep dusk blue, sky accent |
+| **Serika Dark** | `#323437` | serika's charcoal, gold accent |
+| **Serika Light** | `#e1e1e3` | serika's paper grey, deepened gold accent |
+| **Dracula** | `#282a36` | purple, pink and cyan on charcoal |
+| **Monokai** | `#272822` | monokai's olive-black, acid green |
+| **Botanical** | `#425452` | deep botanical green, ice-blue accent |
+| **Carbon** | `#313131` | carbon's warm grey, orange accent |
+| **Gruvbox Dark** | `#282828` | retro warm palette, yellow accent |
+| **Catppuccin Mocha** | `#1e1e2e` | pastel mauve and lavender |
+| **Tokyo Night** | `#1a1b26` | tokyo's blue night, cornflower accent |
+| **Keybr Classic Light** | `#ffffff` | paper white, calm blue accent |
 
-Open the picker with the trigger button, `Ctrl+Shift+P`, or `Esc` when no
-other dialog is open. The search field filters the six themes as you type,
-`↑`/`↓` move the selection and live-preview the theme (the page and the
-window title bar follow instantly), `Enter` commits, and `Esc` restores the
-theme that was active when the picker opened. Clicking the backdrop closes it
-the same way.
+Every theme is contrast-checked: body text (`--ink`) clears 7:1 on its own
+canvas, secondary text (`--muted`, `--faint`) clears 4.5:1 and the accent
+clears the 3:1 non-text threshold, so the next-key ring and the confidence
+tiles stay readable on both the light and the dark palettes. Where a source
+palette would not clear the bar (Botanical's mid-green canvas, Serika Light's
+gold on paper), the canvas or the accent is deepened by the smallest amount
+that restores legibility.
+
+Open the picker with the **Theme** item (the last row of the compact rail),
+`Ctrl+Shift+P`, or `Esc` when no other dialog is open. It opens as a compact
+popover anchored beside the Theme trigger at the bottom-right. The search
+field filters all sixteen themes as you type, and hovering a row (or moving
+the mouse over it) previews that theme live on the page — just like
+`↑`/`↓`, which also move the selection and live-preview it (the page and
+the window title bar follow instantly). Clicking a row or pressing `Enter`
+commits the previewed theme; `Esc` or clicking outside restores the theme
+that was active when the picker opened. The selected row is a flat ink
+fill — no accent stripe, no glowing ring — and the search field never
+paints a blue focus border.
 
 Older theme ids (`classic`, `warm`, `slate`, `sage`, plus the short-lived
 `nordic` and `matcha`) are migrated to the closest current theme on load, and
 the theme is applied before first paint so switching never flashes. Nepali
-text stays on a 1.95 line-height in every theme so upper and lower matras
-never clip.
+text stays on a 1.9 line-height at every passage size so upper and lower
+matras never clip.
 
 ## Install as a desktop app (PWA)
 
@@ -225,22 +301,34 @@ runs without a service worker.
 - Nepali IME input is supported (`compositionend` / `input`); pasting
   Devanagari text advances through the matching clusters (paste is blocked in
   Exam Mode).
-- The on-screen keyboard is visual only. The next key is marked with a
-  circular accent ring rather than a flooded keycap. In Romanized mode,
+- The on-screen keyboard is visual only. The next key is marked with a large
+  circular accent ring (3 px border, up to 50 px diameter, no glow, never
+  clipped by the keycap or row) centred over the target keycap rather than a
+  flooded keycap, and the physical `F` and `J` keys carry subtle homing dots
+  in every layout. In Romanized mode,
   holding Shift (or reaching a key that needs Shift) flips every keycap: the
   shifted glyph moves to the centre, the unshifted glyph drops to the
   bottom-right corner, and the QWERTY letter stays top-left.
 - Drag the handle at the keyboard's bottom-right corner to resize it between
-  480 and 960 px; key height and legend sizes scale with the width. The chosen
-  width is remembered in `localStorage` (`settings.keyboardWidth`). Keyboard
-  focus on the handle plus Left/Right (or Home/End) nudges it too.
+  420 and 960 px, or scroll the wheel over the keyboard (up grows, down
+  shrinks in 20 px steps). Key height and legend sizes scale with the width.
+  The chosen width is remembered in `localStorage` (`settings.keyboardWidth`).
+  The shell is never rendered wider than the centred column, so it can never
+  slide under the fixed rail.
+  Keyboard focus on the handle plus Left/Right (or Home/End) nudges it too.
+- **Font size** in Settings scales the passage between 18 and 36 px (default
+  24 px desktop, 20 px on phones) and is stored as `settings.fontSize`. Every
+  change invalidates the text-width probe and reflows the visible lines
+  immediately, so no word overflows or is orphaned. The line-height stays 1.9.
 - The keyboard can also be dragged anywhere on screen: hover its top edge to
   reveal the slim grip strip, then drag it (the cursor turns into a grab
   hand). The position is clamped to the viewport with an 8 px margin — also
   when the window is resized — and stored as `settings.keyboardPos`
-  (`{ x, y }`). Double-click the strip (or press `Home`/`Enter` while it has
-  focus) to drop the keyboard back into normal flow below the passage, which
-  sets `keyboardPos` back to `null`.
+  (`{ x, y }`). On desktop the clamp also stops 16 px short of the fixed right
+  rail, so a dragged keyboard can never cover the options, and a saved
+  position that overlaps the rail is pulled back on load. Double-click the
+  strip (or press `Home`/`Enter` while it has focus) to drop the keyboard back
+  into normal flow below the passage, which sets `keyboardPos` back to `null`.
 - `Esc` opens the theme picker when nothing else is open; inside the picker
   `Esc` closes it and restores the theme that was active before the preview.
 - Works from `file://` in any current Chromium, Firefox or Safari. Service

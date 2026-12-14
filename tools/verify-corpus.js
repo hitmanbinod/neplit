@@ -154,6 +154,81 @@ if (!Array.isArray(SENTENCES) || !SENTENCES.length) {
   }
 }
 
+/* 7. English QWERTY practice list and layout map. */
+var ENGLISH = NT.ENGLISH_WORDS;
+if (!Array.isArray(ENGLISH)) {
+  fail('NT.ENGLISH_WORDS is missing');
+} else {
+  if (ENGLISH.length < 380) {
+    fail('expected ~400 English entries, found ' + ENGLISH.length);
+  }
+
+  var seenEnglish = {};
+  ENGLISH.forEach(function (word) {
+    if (typeof word !== 'string' || !word) {
+      fail('empty English entry');
+      return;
+    }
+    if (!/^[a-z]+$/.test(word)) {
+      fail('English entry is not lowercase a-z: ' + JSON.stringify(word));
+    }
+    if (word !== word.trim()) {
+      fail('surrounding whitespace in English entry ' + JSON.stringify(word));
+    }
+    if (seenEnglish[word]) fail('duplicate English entry ' + JSON.stringify(word));
+    seenEnglish[word] = true;
+
+    for (var i = 0; i < word.length; i++) {
+      var loc = NT.bestEnglishKeyFor(word.slice(i));
+      if (!loc || loc.out !== word[i]) {
+        fail('english keymap stuck on ' + JSON.stringify(word[i]) +
+          ' in ' + JSON.stringify(word));
+        return;
+      }
+    }
+  });
+
+  /* The starter keys Adaptive mode leans on must actually be practised. */
+  'e n i t r l s a o u'.split(' ').forEach(function (ch) {
+    if (!ENGLISH.some(function (w) { return w.indexOf(ch) !== -1; })) {
+      fail('English starter key ' + JSON.stringify(ch) + ' never appears');
+    }
+  });
+
+  /* Every letter should appear, so the All keys strip has no dead tile. */
+  'abcdefghijklmnopqrstuvwxyz'.split('').forEach(function (ch) {
+    if (!ENGLISH.some(function (w) { return w.indexOf(ch) !== -1; })) {
+      fail('English letter ' + JSON.stringify(ch) + ' never practised');
+    }
+  });
+}
+
+/* 8. English layout must stay a strict 1:1 physical key map. */
+if (!NT.ENGLISH || !NT.ENGLISH_OUTPUT || !NT.ENGLISH_SINGLE) {
+  fail('English QWERTY tables are missing from js/layouts.js');
+} else {
+  'abcdefghijklmnopqrstuvwxyz'.split('').forEach(function (ch) {
+    var upper = ch.toUpperCase();
+    if (NT.ENGLISH[ch] !== ch) {
+      fail('English unshifted key ' + ch + ' does not produce itself');
+    }
+    if (NT.ENGLISH[upper] !== upper) {
+      fail('English shifted key ' + upper + ' does not produce itself');
+    }
+    var lower = NT.ENGLISH_SINGLE[ch];
+    if (!lower || lower.shift) {
+      fail('English lowercase hint for ' + ch + ' is missing or asks for Shift');
+    }
+    var shifted = NT.ENGLISH_SINGLE[upper];
+    if (!shifted || !shifted.shift) {
+      fail('English uppercase hint for ' + upper + ' is missing Shift');
+    }
+  });
+  if (!NT.ZONES || Object.keys(NT.ZONES).length < 45) {
+    fail('English finger-zone map (NT.ZONES) is missing or too small');
+  }
+}
+
 if (failures.length) {
   console.error('Corpus check FAILED (' + failures.length + ' problems):');
   failures.slice(0, 40).forEach(function (f) { console.error('  - ' + f); });
@@ -173,4 +248,10 @@ if (Array.isArray(NT.PSC_SENTENCES)) {
   console.log('  sentences:    ' + NT.PSC_SENTENCES.length);
   console.log('  words:        ' + NT.PSC_SENTENCES.join(' ').split(/\s+/).length);
   console.log('  both layouts: 100% typeable');
+}
+if (Array.isArray(NT.ENGLISH_WORDS)) {
+  console.log('English corpus check passed.');
+  console.log('  entries:      ' + NT.ENGLISH_WORDS.length);
+  console.log('  letters:      a-z all practised');
+  console.log('  keymap:       100% typeable (1:1 QWERTY)');
 }

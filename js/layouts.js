@@ -106,6 +106,65 @@
     if (pair[1] !== pair[0]) SHIFT_LOOKUP[pair[1]] = { code: code, shift: true };
   });
 
+  /* Finger-zone map shared by the on-screen keyboard and the English layout.
+     Every key cap is tinted by the physical finger that should reach it:
+     lp/lr/lm/li = left pinky, ring, middle, index; ri/rm/rr/rp = right
+     index, middle, ring, pinky; th = thumb (space bar). */
+  var ZONES = {
+    '`': 'lp', '1': 'lp', 'q': 'lp', 'a': 'lp', 'z': 'lp',
+    '2': 'lr', 'w': 'lr', 's': 'lr', 'x': 'lr',
+    '3': 'lm', 'e': 'lm', 'd': 'lm', 'c': 'lm',
+    '4': 'li', '5': 'li', 'r': 'li', 't': 'li', 'f': 'li', 'g': 'li',
+    'v': 'li', 'b': 'li',
+    '6': 'ri', '7': 'ri', 'y': 'ri', 'u': 'ri', 'h': 'ri', 'j': 'ri',
+    'n': 'ri', 'm': 'ri',
+    '8': 'rm', 'i': 'rm', 'k': 'rm', ',': 'rm',
+    '9': 'rr', 'o': 'rr', 'l': 'rr', '.': 'rr',
+    '0': 'rp', '-': 'rp', '=': 'rp', 'p': 'rp', '[': 'rp', ']': 'rp',
+    '\\': 'rp', ';': 'rp', "'": 'rp', '/': 'rp', ' ': 'th'
+  };
+
+  /* ---------------------------------------------------------------- */
+  /* English QWERTY - strict 1:1 physical mapping.                     */
+  /* Lowercase ids produce lowercase letters, Shift ids produce the    */
+  /* uppercase letter on the same physical key.                        */
+  /* ---------------------------------------------------------------- */
+  var ENGLISH = {};
+  var ENGLISH_OUTPUT = {};
+  var ENGLISH_GLYPHS = {};
+
+  Object.keys(CODE_INFO).forEach(function (code) {
+    var pair = CODE_INFO[code];
+    ENGLISH[pair[0]] = pair[0];
+    ENGLISH_OUTPUT[pair[0]] = pair[0];
+    if (pair[1] !== pair[0]) {
+      ENGLISH[pair[1]] = pair[1];
+      ENGLISH_OUTPUT[pair[1]] = pair[1];
+    }
+    ENGLISH_GLYPHS[code] = { lower: pair[0], upper: pair[1] };
+  });
+
+  /* Char -> preferred physical key. An unshifted key always wins, so
+     lowercase hints never ask for Shift and uppercase hints do. */
+  var ENGLISH_SINGLE = {};
+  Object.keys(CODE_INFO).forEach(function (code) {
+    var pair = CODE_INFO[code];
+    [pair[0], pair[1]].forEach(function (out, si) {
+      if (!out) return;
+      var shift = si === 1;
+      var prev = ENGLISH_SINGLE[out];
+      if (!prev || (prev.shift && !shift)) {
+        ENGLISH_SINGLE[out] = { code: code, shift: shift, out: out };
+      }
+    });
+  });
+
+  function bestEnglishKeyFor(remaining) {
+    if (!remaining) return null;
+    var ch = Array.from(remaining)[0];
+    return ENGLISH_SINGLE[ch] || null;
+  }
+
   /* Fast lookup of every physical-key output on the traditional layout. */
   var TRAD_ENTRIES = [];
   Object.keys(TRADITIONAL).forEach(function (key) {
@@ -263,8 +322,14 @@
   root.NT.ROMAN_OUTPUT = ROMAN_OUTPUT;
   root.NT.ROMAN_GLYPHS = ROMAN_GLYPHS;
   root.NT.ROMAN_SINGLE = ROMAN_SINGLE;
+  root.NT.ENGLISH = ENGLISH;
+  root.NT.ENGLISH_OUTPUT = ENGLISH_OUTPUT;
+  root.NT.ENGLISH_GLYPHS = ENGLISH_GLYPHS;
+  root.NT.ENGLISH_SINGLE = ENGLISH_SINGLE;
+  root.NT.ZONES = ZONES;
   root.NT.bestTradKeyFor = bestTradKeyFor;
   root.NT.bestRomanKeyFor = bestRomanKeyFor;
+  root.NT.bestEnglishKeyFor = bestEnglishKeyFor;
   root.NT.splitGraphemes = splitGraphemes;
   root.NT.normalize = normalize;
   root.NT.isDevanagariText = isDevanagariText;

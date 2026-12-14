@@ -361,6 +361,84 @@
     return true;
   });
 
+  /* ---------------------------------------------------------------- */
+  /* English practice corpus (420 curated words)                      */
+  /*                                                                  */
+  /* Only lowercase a-z, one token per entry, so every word walks the */
+  /* English QWERTY map in js/layouts.js one physical key at a time.  */
+  /* The list covers all 26 letters, including the rare q, x, j and   */
+  /* z keys, and stays small enough for Adaptive mode to unlock keys  */
+  /* in a familiar order (e, n, i, t, r, l, s, a, o, u ...).          */
+  /* ---------------------------------------------------------------- */
+  var ENGLISH_WORDS = [
+    /* Common words - 160 */
+    'the', 'of', 'and', 'to', 'in', 'is', 'you', 'that', 'it', 'he',
+    'was', 'for', 'on', 'are', 'as', 'with', 'his', 'they', 'at', 'be',
+    'this', 'have', 'from', 'or', 'one', 'had', 'by', 'word', 'but', 'not',
+    'what', 'all', 'were', 'we', 'when', 'your', 'can', 'said', 'there', 'use',
+    'an', 'each', 'which', 'she', 'do', 'how', 'their', 'if', 'will', 'up',
+    'other', 'about', 'out', 'many', 'then', 'them', 'these', 'so', 'some', 'her',
+    'would', 'make', 'like', 'him', 'into', 'time', 'has', 'look', 'two', 'more',
+    'write', 'go', 'see', 'number', 'no', 'way', 'could', 'people', 'my', 'than',
+    'first', 'water', 'been', 'call', 'who', 'oil', 'its', 'now', 'find', 'long',
+    'down', 'day', 'did', 'get', 'come', 'made', 'may', 'part', 'over', 'new',
+    'sound', 'take', 'only', 'little', 'work', 'know', 'place', 'year', 'live', 'me',
+    'back', 'give', 'most', 'very', 'after', 'thing', 'our', 'just', 'name', 'good',
+    'sentence', 'man', 'think', 'say', 'great', 'where', 'help', 'through', 'much', 'before',
+    'line', 'right', 'too', 'mean', 'old', 'any', 'same', 'tell', 'boy', 'follow',
+    'came', 'want', 'show', 'also', 'around', 'form', 'three', 'small', 'set', 'put',
+    'end', 'does', 'another', 'well', 'large', 'must', 'big', 'even', 'such', 'because',
+
+    /* People, home, school and work - 40 */
+    'father', 'sister', 'brother', 'family', 'friend', 'child', 'baby', 'girl',
+    'woman', 'women', 'school', 'teacher', 'student', 'table', 'chair', 'window',
+    'door', 'room', 'kitchen', 'garden', 'city', 'town', 'village', 'country',
+    'street', 'road', 'bridge', 'market', 'shop', 'hotel', 'money', 'price',
+    'job', 'office', 'project', 'business', 'company', 'meeting', 'team', 'leader',
+
+    /* Food and drink - 24 */
+    'food', 'bread', 'cheese', 'apple', 'banana', 'potato', 'tomato', 'onion',
+    'sugar', 'salt', 'milk', 'rice', 'soup', 'salad', 'dinner', 'lunch',
+    'breakfast', 'coffee', 'tea', 'juice', 'sweet', 'sour', 'fresh', 'hungry',
+
+    /* Nature, weather and places - 40 */
+    'river', 'mountain', 'forest', 'flower', 'tree', 'grass', 'stone', 'sand',
+    'sea', 'lake', 'boat', 'ship', 'train', 'plane', 'car', 'bus',
+    'rain', 'snow', 'wind', 'cloud', 'sun', 'moon', 'star', 'sky',
+    'earth', 'fire', 'weather', 'summer', 'winter', 'spring', 'autumn', 'morning',
+    'evening', 'today', 'tomorrow', 'week', 'month', 'field', 'wave', 'hill',
+
+    /* Body, health and feelings - 30 */
+    'doctor', 'nurse', 'police', 'driver', 'farmer', 'cook', 'singer', 'writer',
+    'artist', 'hospital', 'medicine', 'health', 'body', 'head', 'eye', 'ear',
+    'nose', 'mouth', 'heart', 'mind', 'idea', 'dream', 'hope', 'love',
+    'peace', 'truth', 'life', 'death', 'happy', 'sad',
+
+    /* Technology, media and communication - 36 */
+    'music', 'song', 'dance', 'movie', 'book', 'story', 'poem', 'news',
+    'paper', 'phone', 'radio', 'screen', 'keyboard', 'mouse', 'network', 'system',
+    'program', 'file', 'data', 'internet', 'message', 'email', 'camera', 'video',
+    'photo', 'design', 'develop', 'create', 'support', 'secure', 'connect', 'install',
+    'update', 'delete', 'search', 'share',
+
+    /* Actions and qualities - 50 */
+    'travel', 'journey', 'ticket', 'visit', 'voice', 'value', 'keep', 'key',
+    'quick', 'quiet', 'question', 'queen', 'quiz', 'box', 'next', 'text',
+    'fix', 'six', 'exit', 'zoo', 'zero', 'zebra', 'jump', 'judge',
+    'enjoy', 'joke', 'join', 'joy', 'taxi', 'exam', 'example', 'exercise',
+    'size', 'lazy', 'early', 'late', 'fast', 'slow', 'easy', 'hard',
+    'simple', 'strong', 'weak', 'heavy', 'empty', 'full', 'open', 'close',
+    'start', 'stop',
+
+    /* More verbs and abstract ideas - 40 */
+    'build', 'break', 'carry', 'catch', 'throw', 'push', 'pull', 'climb',
+    'walk', 'run', 'swim', 'sleep', 'wake', 'speak', 'listen', 'watch',
+    'touch', 'smile', 'laugh', 'sing', 'draw', 'paint', 'count', 'measure',
+    'compare', 'decide', 'choose', 'plan', 'prepare', 'finish', 'improve', 'practice',
+    'repeat', 'remember', 'forget', 'explain', 'describe', 'discuss', 'agree', 'problem'
+  ];
+
   root.NT = root.NT || {};
   root.NT.WORDS = WORDS;
+  root.NT.ENGLISH_WORDS = ENGLISH_WORDS;
 })(typeof window !== 'undefined' ? window : globalThis);

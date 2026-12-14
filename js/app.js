@@ -16,10 +16,13 @@
   var EXAM_PASS_NET = 25;   /* net WPM benchmark */
   var EXAM_PASS_ACC = 90;   /* accuracy benchmark, percent */
 
-  /* Six eye-friendly themes. Legacy ids keep working and are migrated to the
+  /* Sixteen eye-friendly themes: the original six plus the iconic Keybr and
+     Monkeytype palettes. Legacy ids keep working and are migrated to the
      closest current theme on load. keybr-dark is the default. */
   var THEMES = ['keybr-dark', 'keybr-light', 'warm-paper', 'nordic-mist',
-    'olive-sage', 'solar-dusk'];
+    'olive-sage', 'solar-dusk', 'serika-dark', 'serika-light', 'dracula',
+    'monokai', 'botanical', 'carbon', 'gruvbox-dark', 'catppuccin',
+    'tokyo-night', 'paper-white'];
   var LEGACY_THEMES = {
     classic: 'keybr-light',
     warm: 'warm-paper',
@@ -41,7 +44,17 @@
     'warm-paper': { name: 'Warm Paper', bg: '#f3ede2', accent: '#b45309', ink: '#332b22' },
     'nordic-mist': { name: 'Nordic Mist', bg: '#242933', accent: '#88c0d0', ink: '#d8dee9' },
     'olive-sage': { name: 'Olive Sage', bg: '#e8ede7', accent: '#2e7d47', ink: '#222d24' },
-    'solar-dusk': { name: 'Solar Dusk', bg: '#1c242b', accent: '#38bdf8', ink: '#cbd5e1' }
+    'solar-dusk': { name: 'Solar Dusk', bg: '#1c242b', accent: '#38bdf8', ink: '#cbd5e1' },
+    'serika-dark': { name: 'Serika Dark', bg: '#323437', accent: '#e2b714', ink: '#d1d0c5' },
+    'serika-light': { name: 'Serika Light', bg: '#e1e1e3', accent: '#9b7d0e', ink: '#323437' },
+    'dracula': { name: 'Dracula', bg: '#282a36', accent: '#bd93f9', ink: '#f8f8f2' },
+    'monokai': { name: 'Monokai', bg: '#272822', accent: '#a6e22e', ink: '#f8f8f2' },
+    'botanical': { name: 'Botanical', bg: '#425452', accent: '#eaf1f3', ink: '#eaf1f3' },
+    'carbon': { name: 'Carbon', bg: '#313131', accent: '#f66e0d', ink: '#f5e6c8' },
+    'gruvbox-dark': { name: 'Gruvbox Dark', bg: '#282828', accent: '#fabd2f', ink: '#ebdbb2' },
+    'catppuccin': { name: 'Catppuccin Mocha', bg: '#1e1e2e', accent: '#cba6f7', ink: '#cdd6f4' },
+    'tokyo-night': { name: 'Tokyo Night', bg: '#1a1b26', accent: '#7aa2f7', ink: '#c0caf5' },
+    'paper-white': { name: 'Keybr Classic Light', bg: '#ffffff', accent: '#4a90d9', ink: '#222428' }
   };
 
   /* Canvas colour per theme, mirrored from styles.css. Feeds
@@ -52,7 +65,17 @@
     'warm-paper': '#f3ede2',
     'nordic-mist': '#242933',
     'olive-sage': '#e8ede7',
-    'solar-dusk': '#1c242b'
+    'solar-dusk': '#1c242b',
+    'serika-dark': '#323437',
+    'serika-light': '#e1e1e3',
+    'dracula': '#282a36',
+    'monokai': '#272822',
+    'botanical': '#425452',
+    'carbon': '#313131',
+    'gruvbox-dark': '#282828',
+    'catppuccin': '#1e1e2e',
+    'tokyo-night': '#1a1b26',
+    'paper-white': '#ffffff'
   };
 
   function syncThemeColor(theme) {
@@ -63,15 +86,18 @@
 
   var el = {};
   ['charStrip', 'settingsBtn', 'settingsPop', 'closeSettings', 'targetWpm',
-   'targetWpmValue', 'layoutSeg', 'layoutNote', 'newTextBtn', 'resetBtn',
-   'textWindow', 'typingArea', 'capture', 'startHint', 'keyboard',
-   'kbShell', 'kbGrip', 'kbDrag', 'currentKeyTile',
-   'kbLayoutLabel', 'kbSuffix', 'wpmValue', 'accValue', 'scoreValue',
-   'scoreLabel', 'scoreUnit', 'savedDot', 'saveLabel',
+   'targetWpmValue', 'layoutSeg', 'railLayoutSeg', 'layoutNote', 'newTextBtn',
+   'resetBtn', 'fontSize', 'fontSizeValue', 'keyboardSize', 'keyboardSizeValue',
+   'textWindow', 'typingArea', 'capture', 'activateOverlay', 'activateHint', 'keyboard',
+   'kbShell', 'kbGrip', 'kbDrag', 'currentKeyTile', 'currentHint',
+   'wpmValue', 'accValue', 'scoreValue',
+   'scoreLabel', 'scoreUnit',
    'modeSwitch', 'settingsModeSeg', 'modeNote', 'targetField',
-   'speedStat', 'accStat', 'scoreStat', 'currentStat',
+   'passageModeSeg', 'behaviorSeg', 'railBehaviorSeg', 'behaviorNote',
+   'roundToast', 'roundWpm', 'roundAcc', 'roundScore',
+   'speedStat', 'accStat', 'scoreStat',
    'themeBtn', 'themeModal', 'themeSearch', 'themeList',
-   'themeTriggerName', 'themeTriggerPill',
+   'themeTriggerPill',
    'examBar', 'examClock', 'examStatus', 'examPresets', 'examResultBtn',
    'examDurationField', 'examDurationSeg', 'hintsBtn', 'hintsToggle',
    'examModal', 'examClose', 'examRetry', 'examAdaptive', 'examNet', 'examBadge',
@@ -85,18 +111,47 @@
 
   /* ---------------------------------------------------------------- state */
 
+  var LAYOUTS = ['romanized', 'traditional', 'english'];
+
+  function defaultFontSize() {
+    try {
+      if (window.matchMedia && window.matchMedia('(max-width: 640px)').matches) {
+        return 20;
+      }
+    } catch (e) { /* matchMedia is optional */ }
+    return 24;
+  }
+
   function defaults() {
     return {
       v: 1,
       settings: {
         layout: 'romanized', targetWpm: 40,
         mode: 'adaptive', hints: true, examMinutes: 5, theme: 'keybr-dark',
+        passageMode: 'two-line', typingBehavior: 'flow',
+        fontSize: defaultFontSize(),
         customText: '', customLoop: false, keyboardWidth: 680, keyboardPos: null
       },
-      chars: {},
+      /* Unlocked key progress is kept per layout, so English practice can
+         never overwrite the Devanagari confidence tiles (or vice versa). */
+      progress: { romanized: {}, traditional: {}, english: {} },
       best: { wpm: 0, accuracy: 0, score: 0, examNet: 0, examAcc: 0 },
       totals: { keys: 0, correct: 0, wrong: 0 }
     };
+  }
+
+  function readCharMap(src) {
+    var out = {};
+    if (!src || typeof src !== 'object') return out;
+    Object.keys(src).forEach(function (ch) {
+      var st = src[ch];
+      if (!st) return;
+      var h = Number(st.h), m = Number(st.m);
+      if (isFinite(h) && isFinite(m) && h >= 0 && m >= 0) {
+        out[ch] = { h: h | 0, m: m | 0 };
+      }
+    });
+    return out;
   }
 
   function loadState() {
@@ -108,8 +163,7 @@
       if (!saved || typeof saved !== 'object') return s;
 
       if (saved.settings) {
-        if (saved.settings.layout === 'romanized' ||
-            saved.settings.layout === 'traditional') {
+        if (LAYOUTS.indexOf(saved.settings.layout) !== -1) {
           s.settings.layout = saved.settings.layout;
         }
         var tw = Number(saved.settings.targetWpm);
@@ -130,14 +184,20 @@
         if (typeof saved.settings.hints === 'boolean') {
           s.settings.hints = saved.settings.hints;
         }
+        var pm = normalizePassageMode(saved.settings.passageMode);
+        if (pm) s.settings.passageMode = pm;
+        var tb = normalizeBehavior(saved.settings.typingBehavior || saved.settings.behavior);
+        if (tb) s.settings.typingBehavior = tb;
         var em = Number(saved.settings.examMinutes);
         if (em === 1 || em === 2 || em === 5) s.settings.examMinutes = em;
         if (saved.settings.theme != null) {
           s.settings.theme = normalizeTheme(saved.settings.theme);
         }
+        var fs = Number(saved.settings.fontSize);
+        if (isFinite(fs)) s.settings.fontSize = Math.max(18, Math.min(36, Math.round(fs)));
         var kw = Number(saved.settings.keyboardWidth);
         if (isFinite(kw) && kw > 0) {
-          s.settings.keyboardWidth = Math.max(480, Math.min(960, kw));
+          s.settings.keyboardWidth = Math.max(420, Math.min(960, kw));
         }
         /* keyboardPos is null while the keyboard sits in normal document flow. */
         var kp = saved.settings.keyboardPos;
@@ -149,15 +209,18 @@
         }
       }
 
-      if (saved.chars && typeof saved.chars === 'object') {
-        Object.keys(saved.chars).forEach(function (ch) {
-          var st = saved.chars[ch];
-          if (!st) return;
-          var h = Number(st.h), m = Number(st.m);
-          if (isFinite(h) && isFinite(m) && h >= 0 && m >= 0) {
-            s.chars[ch] = { h: h | 0, m: m | 0 };
+      /* Per-layout progress. Older profiles kept one shared `chars` map; it is
+         copied into both Nepali layouts on migration. */
+      if (saved.progress && typeof saved.progress === 'object') {
+        LAYOUTS.forEach(function (layout) {
+          if (saved.progress[layout]) {
+            s.progress[layout] = readCharMap(saved.progress[layout]);
           }
         });
+      } else if (saved.chars && typeof saved.chars === 'object') {
+        var legacy = readCharMap(saved.chars);
+        s.progress.romanized = legacy;
+        s.progress.traditional = readCharMap(saved.chars);
       }
 
       if (saved.best) {
@@ -185,6 +248,21 @@
   var stripQueued = false;
   var saveTimer = null;
 
+  function isEnglish() {
+    return state.settings.layout === 'english';
+  }
+
+  function isTraditional() {
+    return state.settings.layout === 'traditional';
+  }
+
+  /* Live key-progress map for the active layout. */
+  function activeProgress() {
+    var map = state.progress[state.settings.layout];
+    if (!map) map = state.progress[state.settings.layout] = {};
+    return map;
+  }
+
   /* Exam mode runtime. `exam` is the clock/result state; `examSource` streams
      sentence words into the normal line builder. */
   var exam = { started: false, ended: false, startTime: 0, deadline: 0, result: null };
@@ -207,6 +285,38 @@
     return state.settings.mode === 'custom';
   }
 
+  /* ---------------------------------------------------------- drill options */
+  /* Passage length (Adaptive only): finite two-line rounds by default, or the
+     older endless three-line scroll. Typing strictness: Monkeytype-style flow
+     (a mistake is marked and the caret moves on; Backspace edits) or
+     Keybr-style stop-on-error (a mistake is flashed and the caret holds). */
+  function normalizePassageMode(value) {
+    if (value === 'endless') return 'endless';
+    if (value === 'two-line' || value === '2-line' || value === 'finite' ||
+        value === 'round') return 'two-line';
+    return null;
+  }
+
+  function normalizeBehavior(value) {
+    if (value === 'flow' || value === 'monkeytype') return 'flow';
+    if (value === 'stop-on-error' || value === 'keybr' || value === 'stop') {
+      return 'stop-on-error';
+    }
+    return null;
+  }
+
+  function typingBehavior() {
+    return state.settings.typingBehavior === 'stop-on-error'
+      ? 'stop-on-error' : 'flow';
+  }
+
+  function isFlowTyping() { return typingBehavior() === 'flow'; }
+
+  function isFiniteRound() {
+    return state.settings.mode === 'adaptive' &&
+      state.settings.passageMode !== 'endless';
+  }
+
   function examDurationMs() {
     return (state.settings.examMinutes || 5) * 60000;
   }
@@ -214,7 +324,7 @@
   /* ------------------------------------------------------------- character */
   /* Frequency order: most used Nepali characters first.                   */
 
-  var CHAR_LIST = (function () {
+  var NEPALI_CHAR_LIST = (function () {
     var freq = {};
     NT.WORDS.forEach(function (word) {
       Array.from(NT.normalize(word)).forEach(function (ch) {
@@ -246,9 +356,22 @@
     });
   })();
 
+  /* English keys in the order a beginner unlocks them on keybr: home-row
+     vowels and the most useful consonants first, rare keys last. */
+  var ENGLISH_CHAR_LIST = 'e n i t r l s a o u d h m g c p f y w b v k x j q z'.split(' ');
+
+  function currentCharList() {
+    return isEnglish() ? ENGLISH_CHAR_LIST : NEPALI_CHAR_LIST;
+  }
+
+  /* Latin letters in English practice, Devanagari everywhere else. */
+  function practiseChar(ch) {
+    return isEnglish() ? /^[a-z]$/.test(ch) : /[\u0900-\u097F]/.test(ch);
+  }
+
   /* Confidence: accuracy tempered by how much practice a character has had. */
   function confidence(ch) {
-    var st = state.chars[ch];
+    var st = activeProgress()[ch];
     if (!st) return 0;
     var n = st.h + st.m;
     if (!n) return 0;
@@ -256,8 +379,9 @@
   }
 
   function charLevel(ch) {
+    var st = activeProgress()[ch];
     var c = confidence(ch);
-    if (!state.chars[ch] || (state.chars[ch].h + state.chars[ch].m) === 0) {
+    if (!st || (st.h + st.m) === 0) {
       return { cls: 'locked', value: 0 };
     }
     if (c < 0.8) return { cls: 'learn', value: c };
@@ -266,16 +390,20 @@
 
   /* ------------------------------------------------------------ word picker */
 
+  function activeWords() {
+    return isEnglish() ? (NT.ENGLISH_WORDS || []) : NT.WORDS;
+  }
+
   function wordWeight(word) {
     var weight = 1;
     var seen = {};
     Array.from(NT.normalize(word)).forEach(function (ch) {
       if (seen[ch]) return;
       seen[ch] = true;
-      if (!/[\u0900-\u097F]/.test(ch)) return;
+      if (!practiseChar(ch)) return;
       var c = confidence(ch);
       weight += (1 - c) * (1 - c) * 4;
-      if (!state.chars[ch]) weight += 3;           /* never practised */
+      if (!activeProgress()[ch]) weight += 3;      /* never practised */
       else if (c < 0.45) weight += 2;              /* struggling */
     });
     if (word.length >= 9) weight *= 0.7;           /* keep lines moving */
@@ -283,7 +411,8 @@
   }
 
   function pickWord(avoid) {
-    var words = NT.WORDS;
+    var words = activeWords();
+    if (!words.length) return '';
     var total = 0, i, w;
     var weights = new Array(words.length);
     for (i = 0; i < words.length; i++) {
@@ -388,6 +517,10 @@
   function makeCluster(text, wordId) {
     return {
       text: text, consumed: 0, done: false, error: false,
+      /* Per-cluster typing history, so Backspace can undo exactly the
+         keystrokes, progress record and word result this cluster produced. */
+      steps: [], flashError: false, hadError: false, resultOk: null,
+      correctKeys: 0, wrongKeys: 0,
       wordId: wordId == null ? null : wordId
     };
   }
@@ -457,7 +590,10 @@
     function add(text) {
       Array.from(text || '').forEach(function (ch) { set[ch] = true; });
     }
-    if (layout === 'romanized') {
+    if (layout === 'english') {
+      'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
+        .forEach(function (ch) { set[ch] = true; });
+    } else if (layout === 'romanized') {
       Object.keys(NT.ROMAN_OUTPUT).forEach(function (k) { add(NT.ROMAN_OUTPUT[k]); });
     } else {
       NT.TRAD_ENTRIES.forEach(function (entry) { add(entry.out); });
@@ -478,7 +614,10 @@
     var guard = 0;
     while (remaining && guard++ < 40) {
       var out = null;
-      if (layout === 'romanized') {
+      if (layout === 'english') {
+        var english = NT.bestEnglishKeyFor(remaining);
+        out = english ? english.out : null;
+      } else if (layout === 'romanized') {
         var loc = NT.bestRomanKeyFor(remaining);
         out = loc ? loc.out : null;
       } else {
@@ -580,6 +719,71 @@
     return clustersFromWords(words);
   }
 
+  /* One finite Adaptive round: 18–22 picked words split greedily into at
+     most two budget-width lines (the usual desktop shape). Completing the
+     second line records the round and loads the next block. */
+  function makeRoundLines() {
+    var budget = lineBudget();
+    var target = 18 + ((Math.random() * 5) | 0);
+    var words = [];
+    var last = session ? session.lastWord : '';
+    var guard = 0;
+    while (words.length < target && guard++ < 200) {
+      var picked = pickWord(last);
+      if (!picked) break;
+      words.push(picked);
+      last = picked;
+    }
+    /* Corpus phrases contain spaces, so count the round by space-separated
+       tokens and keep it inside the ~16–22 word block either way. */
+    var tokens = function (list) {
+      return list.reduce(function (n, w) {
+        return n + String(w).split(/\s+/).filter(Boolean).length;
+      }, 0);
+    };
+    while (words.length && tokens(words) > 22) words.pop();
+    guard = 0;
+    while (words.length && tokens(words) < 16 && guard++ < 80) {
+      var extra = pickWord(last);
+      if (!extra) break;
+      words.push(extra);
+      last = extra;
+    }
+    if (session && words.length) session.lastWord = words[words.length - 1];
+
+    var linesWords = [];
+    var cur = [];
+    var width = 0;
+    words.forEach(function (word) {
+      var add = measure((cur.length ? ' ' : '') + word);
+      if (cur.length && width + add > budget) {
+        linesWords.push(cur);
+        cur = [];
+        width = 0;
+        add = measure(word);
+      }
+      cur.push(word);
+      width += add;
+    });
+    if (cur.length) linesWords.push(cur);
+    /* On a narrow column the target can need more than two lines; the round
+       is the first two, which still reads as a short Keybr block. */
+    linesWords = linesWords.slice(0, 2);
+    session.roundTotalWords = linesWords.reduce(function (n, lw) { return n + lw.length; }, 0);
+    return linesWords.map(function (lw) { return clustersFromWords(lw); });
+  }
+
+  function countLineWords(lines) {
+    var seen = {};
+    var n = 0;
+    (lines || []).forEach(function (line) {
+      line.forEach(function (cl) {
+        if (cl.wordId != null && !seen[cl.wordId]) { seen[cl.wordId] = true; n++; }
+      });
+    });
+    return n;
+  }
+
   function currentLine() {
     return session ? session.lines[session.activeLine || 0] : null;
   }
@@ -602,14 +806,20 @@
         if (cl.text === ' ') span.classList.add('space');
         if (cl.done) span.classList.add('done');
         if (cl.error) span.classList.add('error');
+        if (cl.flashError && !cl.done) span.classList.add('flash-error');
         if (li === active && ci === session.clusterIndex) span.classList.add('current');
         span.textContent = cl.text;
         row.appendChild(span);
       });
       frag.appendChild(row);
     });
+    /* The activation overlay lives inside the passage window, so it has to
+       survive every re-render of the lines. */
+    var overlay = el.activateOverlay;
+    el.textWindow.classList.toggle('round-mode', !!(session && session.finiteRound));
     el.textWindow.textContent = '';
     el.textWindow.appendChild(frag);
+    if (overlay) el.textWindow.appendChild(overlay);
     updateCurrentKey();
   }
 
@@ -680,17 +890,30 @@
     });
     if (cur.length) rebuilt.push(cur);
 
+    /* A larger font can turn three lines into five or six. Only the first
+       three are ever visible, so keep exactly the room that is left and let
+       the rest be regenerated: dropped clusters are still untyped. A finite
+       round keeps its two-line shape instead of growing a lookahead line. */
+    var finite = !!session.finiteRound;
+    var room = Math.max(1, (finite ? 2 : 3) - active);
+    if (rebuilt.length > room) rebuilt = rebuilt.slice(0, room);
+
     session.lines = session.lines.slice(0, active).concat(rebuilt);
     session.clusterIndex = Math.max(0, session.clusterIndex - start);
-    while (session.lines.length < 3) session.lines.push(makeLine());
+    if (finite) {
+      while (session.lines.length < 2) session.lines.push(makeLine());
+      session.roundTotalWords = countLineWords(session.lines);
+    } else {
+      while (session.lines.length < 3) session.lines.push(makeLine());
+    }
 
     renderLines();
     updateHints();
   }
 
   /* The code point the next keystroke completes. Shown as a live tile in the
-     metadata block next to the target-speed status, and mirrored by the
-     outlined tile in the All-keys strip and the ringed key on the keyboard. */
+     metadata block with a quiet status hint, and mirrored by the outlined tile
+     in the All-keys strip and the ringed key on the keyboard. */
   function updateCurrentKey() {
     if (!el.currentKeyTile) return;
     var cl = currentCluster();
@@ -703,32 +926,67 @@
     }
     el.currentKeyTile.textContent = glyph || '·';
     el.currentKeyTile.classList.toggle('empty', !glyph);
+
+    if (el.currentHint) {
+      var hint = 'Ready';
+      if (isExam()) hint = 'PSC exam';
+      else if (isCustom()) hint = 'Custom';
+      else if (session && session.started) hint = layoutName();
+      el.currentHint.textContent = hint;
+    }
   }
 
   /* ---------------------------------------------------------------- stats */
 
-  function recordChars(cluster, ok) {
+  function recordChars(cluster, ok, delta) {
+    var step = delta === -1 ? -1 : 1;
     var seen = {};
     Array.from(NT.normalize(cluster.text)).forEach(function (ch) {
-      if (!/[\u0900-\u097F]/.test(ch) || seen[ch]) return;
+      if (seen[ch]) return;
+      if (isEnglish()) {
+        ch = ch.toLowerCase();
+        if (!/^[a-z]$/.test(ch)) return;
+      } else if (!/[\u0900-\u097F]/.test(ch)) {
+        return;
+      }
       seen[ch] = true;
-      var st = state.chars[ch];
-      if (!st) st = state.chars[ch] = { h: 0, m: 0 };
-      if (ok) st.h++; else st.m++;
+      var map = activeProgress();
+      var st = map[ch];
+      if (!st) st = map[ch] = { h: 0, m: 0 };
+      if (ok) st.h = Math.max(0, st.h + step);
+      else st.m = Math.max(0, st.m + step);
     });
   }
 
-  function countKey(ok) {
+  function countKey(ok, cl) {
     state.totals.keys++;
-    if (ok) { state.totals.correct++; session.correctKeys++; }
-    else { state.totals.wrong++; session.wrongKeys++; }
+    if (ok) {
+      state.totals.correct++; session.correctKeys++;
+      if (cl) cl.correctKeys = (cl.correctKeys || 0) + 1;
+    } else {
+      state.totals.wrong++; session.wrongKeys++;
+      if (cl) cl.wrongKeys = (cl.wrongKeys || 0) + 1;
+    }
+  }
+
+  /* Advance one cluster by one correctly consumed keystroke step. */
+  function consumeStep(cl, len) {
+    cl.consumed += len;
+    if (!cl.steps) cl.steps = [];
+    cl.steps.push(len);
+    cl.flashError = false;
   }
 
   function completeCluster(cl) {
     cl.done = true;
     cl.error = false;
-    recordChars(cl, true);
-    noteWordResult(cl, true);
+    cl.flashError = false;
+    /* A cluster corrected after a flashed mistake still counts as a miss for
+       the word result and the confidence tiles. */
+    var ok = !cl.hadError;
+    cl.resultOk = ok;
+    recordChars(cl, ok);
+    noteWordResult(cl, ok);
     var last = cl.final === true;
     advance();
     if (last) finishCustom();
@@ -737,11 +995,205 @@
   function failCluster(cl) {
     cl.done = true;
     cl.error = true;
+    cl.flashError = false;
+    cl.hadError = true;
+    cl.resultOk = false;
     recordChars(cl, false);
     noteWordResult(cl, false);
     var last = cl.final === true;
     advance();
     if (last) finishCustom();
+  }
+
+  /* One wrong keystroke under the active strictness mode. Flow marks the
+     cluster wrong and moves on; stop-on-error only flashes it in --err and
+     holds the caret until the right key arrives. */
+  function handleWrong(cl) {
+    countKey(false, cl);
+    cl.hadError = true;
+    if (isFlowTyping()) {
+      failCluster(cl);
+    } else {
+      cl.flashError = true;
+      renderLines();
+      updateHints();
+    }
+    updateMetrics();
+  }
+
+  /* Flow mode: Space commits the current word even mid-word. The word's
+     remaining clusters are marked wrong and the caret lands on the first
+     cluster of the next word, consuming the separator space. */
+  function skipCurrentWord(cl) {
+    var line = currentLine();
+    if (!line || !cl || cl.wordId == null) return false;
+    var start = session.clusterIndex;
+    var end = start;
+    while (end < line.length && line[end].wordId === cl.wordId) end++;
+    if (end <= start) return false;
+
+    countKey(false, cl);
+    cl.hadError = true;
+    for (var i = start; i < end; i++) {
+      var c = line[i];
+      if (c.done) continue;
+      c.done = true;
+      c.error = true;
+      c.flashError = false;
+      c.hadError = true;
+      c.resultOk = false;
+      recordChars(c, false);
+    }
+    session.clusterIndex = end - 1;
+    noteWordResult(line[end - 1], false);
+
+    session.clusterIndex = end;
+    if (line[end] && line[end].text === ' ') {
+      var sp = line[end];
+      sp.done = true;
+      sp.error = false;
+      sp.flashError = false;
+      sp.resultOk = true;
+      sp.consumed = sp.text.length;
+      session.clusterIndex = end + 1;
+    }
+    settleAfterAdvance();
+    return true;
+  }
+
+  /* ------------------------------------------------------------ Backspace */
+  /* Backspace unwinds typing cluster by cluster: first the current cluster's
+     last keystroke step, then whole finished clusters (including across a
+     line break into the previous line). Every counter, tile record and word
+     result the cluster produced is taken back, so live accuracy and WPM
+     always describe the text as it currently stands. */
+
+  function decrementKeys(correct, wrong) {
+    if (correct) {
+      session.correctKeys = Math.max(0, session.correctKeys - correct);
+      state.totals.correct = Math.max(0, state.totals.correct - correct);
+      state.totals.keys = Math.max(0, state.totals.keys - correct);
+    }
+    if (wrong) {
+      session.wrongKeys = Math.max(0, session.wrongKeys - wrong);
+      state.totals.wrong = Math.max(0, state.totals.wrong - wrong);
+      state.totals.keys = Math.max(0, state.totals.keys - wrong);
+    }
+  }
+
+  function recomputeWordError(wordId) {
+    if (wordId == null || !session.words[wordId]) return;
+    var err = false;
+    session.lines.forEach(function (line) {
+      line.forEach(function (c) {
+        if (c.wordId === wordId && c.error) err = true;
+      });
+    });
+    session.words[wordId].error = err;
+  }
+
+  function uncountWord(cl) {
+    if (cl.wordId == null) return;
+    var w = session.words[cl.wordId];
+    if (!w || !w.counted) return;
+    if (w.error) session.wordsWrong = Math.max(0, session.wordsWrong - 1);
+    else session.wordsCorrect = Math.max(0, session.wordsCorrect - 1);
+    w.counted = false;
+  }
+
+  function resetClusterAttempt(cl) {
+    decrementKeys(cl.correctKeys || 0, cl.wrongKeys || 0);
+    cl.correctKeys = 0;
+    cl.wrongKeys = 0;
+    cl.consumed = 0;
+    cl.steps = [];
+    cl.done = false;
+    cl.error = false;
+    cl.flashError = false;
+    cl.hadError = false;
+    cl.resultOk = null;
+  }
+
+  function undoCompletedCluster(cl) {
+    uncountWord(cl);
+    if (cl.resultOk != null) recordChars(cl, cl.resultOk, -1);
+    resetClusterAttempt(cl);
+    recomputeWordError(cl.wordId);
+  }
+
+  function handleBackspace() {
+    if (!session) return;
+    if (isExam() && exam.ended) return;
+    if (isCustom() && custom.finished) return;
+    var cl = currentCluster();
+
+    /* A flashed mistake on an untouched cluster is simply taken back. */
+    if (cl && cl.flashError && !(cl.consumed > 0)) {
+      resetClusterAttempt(cl);
+      renderLines();
+      updateHints();
+      updateMetrics();
+      refreshStripSoon();
+      scheduleSave();
+      return;
+    }
+
+    /* Inside a partially typed cluster, remove its last keystroke step. */
+    if (cl && cl.steps && cl.steps.length) {
+      var len = cl.steps.pop();
+      cl.consumed = Math.max(0, cl.consumed - len);
+      decrementKeys(1, 0);
+      cl.correctKeys = Math.max(0, (cl.correctKeys || 0) - 1);
+      cl.flashError = false;
+      renderLines();
+      updateHints();
+      updateMetrics();
+      refreshStripSoon();
+      scheduleSave();
+      return;
+    }
+    if (cl && cl.consumed > 0) {
+      decrementKeys(cl.correctKeys || 0, 0);
+      cl.correctKeys = 0;
+      cl.consumed = 0;
+      cl.steps = [];
+      cl.flashError = false;
+      renderLines();
+      updateHints();
+      updateMetrics();
+      refreshStripSoon();
+      scheduleSave();
+      return;
+    }
+
+    /* At a cluster boundary: step back and undo the previous cluster,
+       crossing into the previous line when the caret is at a line start. */
+    var active = session.activeLine || 0;
+    var prev = null;
+    var prevLine = active;
+    var prevIndex = -1;
+    var line = currentLine();
+    if (line && session.clusterIndex > 0) {
+      prevIndex = session.clusterIndex - 1;
+      prev = line[prevIndex];
+    } else if (active > 0) {
+      prevLine = active - 1;
+      var pline = session.lines[prevLine];
+      if (pline && pline.length) {
+        prevIndex = pline.length - 1;
+        prev = pline[prevIndex];
+      }
+    }
+    if (!prev) return;
+    session.activeLine = prevLine;
+    session.clusterIndex = prevIndex;
+    if (prev.done) undoCompletedCluster(prev);
+    else resetClusterAttempt(prev);
+    renderLines();
+    updateHints();
+    updateMetrics();
+    refreshStripSoon();
+    scheduleSave();
   }
 
   /* A word ends when the next cluster belongs to a different word (a space
@@ -763,9 +1215,21 @@
 
   function advance() {
     session.clusterIndex++;
+    settleAfterAdvance();
+  }
+
+  /* Line transitions after the caret moves. Endless mode keeps three lines
+     scrolling; a finite round ends when its last line is completed. */
+  function settleAfterAdvance() {
     var line = currentLine();
     if (line && session.clusterIndex >= line.length) {
-      if ((session.activeLine || 0) === 0) {
+      if (session.finiteRound) {
+        if ((session.activeLine || 0) >= session.lines.length - 1) {
+          finishRound();
+          return;
+        }
+        session.activeLine = (session.activeLine || 0) + 1;
+      } else if ((session.activeLine || 0) === 0) {
         /* Line 1 is done: it stays as the muted top row and Line 2 becomes
            active in the middle. */
         session.activeLine = 1;
@@ -775,13 +1239,47 @@
         session.lines.shift();
       }
       session.clusterIndex = 0;
-      while (session.lines.length < 3) session.lines.push(makeLine());
+      if (!session.finiteRound) {
+        while (session.lines.length < 3) session.lines.push(makeLine());
+      }
     }
     renderLines();
     updateHints();
     updateMetrics();
     refreshStripSoon();
     scheduleSave();
+  }
+
+  var roundToastTimer = 0;
+
+  function hideRoundToast() {
+    clearTimeout(roundToastTimer);
+    if (el.roundToast) el.roundToast.hidden = true;
+  }
+
+  function showRoundToast(s) {
+    if (!el.roundToast) return;
+    if (el.roundWpm) el.roundWpm.textContent = String(Math.round(s.wpm));
+    if (el.roundAcc) el.roundAcc.textContent = String(Math.round(s.acc * 100));
+    if (el.roundScore) el.roundScore.textContent = String(s.score);
+    el.roundToast.hidden = false;
+    clearTimeout(roundToastTimer);
+    roundToastTimer = setTimeout(hideRoundToast, 2600);
+  }
+
+  /* A finite two-line block is complete: banking its metrics (the confidence
+     tiles were already updated cluster by cluster), showing the brief round
+     summary, and loading the next block straight away. */
+  function finishRound() {
+    if (!session || !session.finiteRound) return;
+    var s = liveStats();
+    if (s.ms > 5000 && s.keys >= 10) {
+      if (s.wpm > state.best.wpm) state.best.wpm = s.wpm;
+      if (s.acc > state.best.accuracy) state.best.accuracy = s.acc;
+      if (s.score > state.best.score) state.best.score = s.score;
+    }
+    showRoundToast(s);
+    newText();
   }
 
   /* --------------------------------------------------------------- metrics */
@@ -849,12 +1347,6 @@
         ? (session.correctKeys + '/' + s.keys + ' keys')
         : 'this session';
     }
-    if (el.currentStat) {
-      el.currentStat.title = examMode
-        ? 'net pass ' + EXAM_PASS_NET + ' wpm'
-        : 'target ' + target + ' wpm' +
-          (s.ms > 1500 ? ' · ' + Math.round(s.wpm) + ' now' : '');
-    }
 
     if (examMode) {
       if (el.scoreStat) el.scoreStat.title = 'wrong ' + session.wordsWrong;
@@ -887,23 +1379,18 @@
 
   /* ----------------------------------------------------------- persistence */
 
+  function writeStore() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
   function scheduleSave() {
-    if (!el.savedDot) return;
-    el.savedDot.classList.add('saving');
-    el.saveLabel.textContent = 'saving…';
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () {
-      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
-      el.savedDot.classList.remove('saving');
-      el.saveLabel.textContent = 'saved locally';
-    }, 350);
+    saveTimer = setTimeout(writeStore, 350);
   }
 
   function saveNow() {
     clearTimeout(saveTimer);
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
-    el.savedDot.classList.remove('saving');
-    el.saveLabel.textContent = 'saved locally';
+    writeStore();
   }
 
   /* ------------------------------------------------------------- char strip */
@@ -911,7 +1398,7 @@
   function buildStrip() {
     el.charStrip.textContent = '';
     stripCells = {};
-    CHAR_LIST.forEach(function (ch) {
+    currentCharList().forEach(function (ch) {
       var cell = document.createElement('div');
       cell.className = 'char locked';
       cell.setAttribute('role', 'listitem');
@@ -936,13 +1423,13 @@
 
   function refreshStrip() {
     var active = activeChar();
-    CHAR_LIST.forEach(function (ch) {
+    currentCharList().forEach(function (ch) {
       var ref = stripCells[ch];
       if (!ref) return;
       var lvl = charLevel(ch);
       var current = !!active && ch === active;
       ref.cell.className = 'char ' + lvl.cls + (current ? ' current' : '');
-      var st = state.chars[ch];
+      var st = activeProgress()[ch];
       ref.cell.title = ch + ' · ' + (st ? st.h + ' ✓ ' + st.m + ' ✕' : 'not learned') +
         (current ? ' · current key' : '');
     });
@@ -990,19 +1477,8 @@
     space: { code: 'Space', label: 'space', cls: 'space' }
   };
 
-  var ZONES = {
-    '`': 'lp', '1': 'lp', 'q': 'lp', 'a': 'lp', 'z': 'lp',
-    '2': 'lr', 'w': 'lr', 's': 'lr', 'x': 'lr',
-    '3': 'lm', 'e': 'lm', 'd': 'lm', 'c': 'lm',
-    '4': 'li', '5': 'li', 'r': 'li', 't': 'li', 'f': 'li', 'g': 'li',
-    'v': 'li', 'b': 'li',
-    '6': 'ri', '7': 'ri', 'y': 'ri', 'u': 'ri', 'h': 'ri', 'j': 'ri',
-    'n': 'ri', 'm': 'ri',
-    '8': 'rm', 'i': 'rm', 'k': 'rm', ',': 'rm',
-    '9': 'rr', 'o': 'rr', 'l': 'rr', '.': 'rr',
-    '0': 'rp', '-': 'rp', '=': 'rp', 'p': 'rp', '[': 'rp', ']': 'rp',
-    '\\': 'rp', ';': 'rp', "'": 'rp', '/': 'rp', ' ': 'th'
-  };
+  /* Finger zones live in js/layouts.js so the English map shares them. */
+  var ZONES = NT.ZONES || {};
 
   var LEFT_HAND = {
     Backquote: 1, Digit1: 1, Digit2: 1, Digit3: 1, Digit4: 1, Digit5: 1,
@@ -1018,7 +1494,7 @@
     if (pair[1] !== pair[0]) CODE_BY_CHAR[pair[1]] = { code: code, shift: true };
   });
 
-  function makeKeyEl(spec, roman) {
+  function makeKeyEl(spec, layout) {
     var mod = MODIFIERS[spec];
     if (mod) {
       var m = document.createElement('div');
@@ -1041,6 +1517,14 @@
     node.style.setProperty('--u', String(UNITS[spec] || 1));
     if (ZONES[spec]) node.classList.add('z-' + ZONES[spec]);
 
+    /* Homing dots on the physical F and J keys, in every layout. */
+    if (code === 'KeyF' || code === 'KeyJ') {
+      var dot = document.createElement('span');
+      dot.className = 'homing-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      node.appendChild(dot);
+    }
+
     var latin = document.createElement('span');
     latin.className = 'klatin';
     var main = document.createElement('span');
@@ -1050,11 +1534,19 @@
 
     latin.textContent = spec;
 
-    if (roman) {
+    if (layout === 'romanized') {
       var glyphs = NT.ROMAN_GLYPHS[code];
       if (glyphs) {
         main.textContent = glyphs.lower;
         shift.textContent = glyphs.upper;
+      }
+    } else if (layout === 'english') {
+      var en = NT.ENGLISH_GLYPHS[code];
+      if (en) {
+        var letter = /^[a-zA-Z]$/.test(en.lower);
+        latin.textContent = '';
+        main.textContent = letter ? en.lower.toUpperCase() : en.lower;
+        shift.textContent = (!letter && en.upper !== en.lower) ? en.upper : '';
       }
     } else {
       var out = NT.TRADITIONAL[spec] != null ? NT.TRADITIONAL[spec] : '';
@@ -1073,8 +1565,10 @@
   }
 
   function buildKeyboard() {
-    var roman = state.settings.layout === 'romanized';
-    el.keyboard.classList.toggle('roman', roman);
+    var layout = state.settings.layout;
+    el.keyboard.classList.toggle('roman', layout === 'romanized');
+    el.keyboard.classList.toggle('trad', layout === 'traditional');
+    el.keyboard.classList.toggle('english', layout === 'english');
     el.keyboard.classList.remove('shift-state');
     el.keyboard.textContent = '';
     keyEls = {};
@@ -1083,19 +1577,26 @@
       var r = document.createElement('div');
       r.className = 'krow';
       row.forEach(function (spec) {
-        var node = makeKeyEl(spec, roman);
+        var node = makeKeyEl(spec, layout);
         if (!node) return;
         keyEls[node.dataset.code] = node;
         r.appendChild(node);
       });
       el.keyboard.appendChild(r);
     });
+
+    el.keyboard.setAttribute('aria-label', layout === 'english'
+      ? 'English QWERTY keyboard. The next required key is marked with a circular accent ring.'
+      : layout === 'traditional'
+        ? 'Nepali traditional keyboard. The next required key is marked with a circular accent ring.'
+        : 'Nepali keyboard. The next required key is marked with a circular accent ring. In Romanized mode holding Shift shows the upper glyph layer.');
   }
 
   /* --------------------------------------------------------- keyboard size */
 
-  var KB_MIN = 480;   /* px, drag floor */
-  var KB_MAX = 960;   /* px, drag ceiling */
+  var KB_MIN = 420;   /* px, drag/wheel floor */
+  var KB_MAX = 960;   /* px, drag/wheel ceiling */
+  var KB_STEP = 20;   /* px, one wheel notch */
   var kbDrag = null;
 
   function kbDesiredWidth() {
@@ -1108,6 +1609,23 @@
     var host = el.kbShell ? el.kbShell.parentElement : null;
     var avail = host ? host.clientWidth : (window.innerWidth - 32);
     return Math.max(280, avail);
+  }
+
+  function rangeFill(input, min, max) {
+    if (!input) return;
+    var pct = ((Number(input.value) - min) / (max - min)) * 100;
+    input.style.setProperty('--pct', Math.max(0, Math.min(100, pct)) + '%');
+  }
+
+  /* Keep the Settings keyboard slider and its px readout in sync with the
+     grip drag, the arrow nudges and the wheel. */
+  function syncKeyboardSizeUI() {
+    var w = Math.round(kbDesiredWidth());
+    if (el.keyboardSize) {
+      el.keyboardSize.value = String(w);
+      rangeFill(el.keyboardSize, KB_MIN, KB_MAX);
+    }
+    if (el.keyboardSizeValue) el.keyboardSizeValue.textContent = String(w);
   }
 
   /* Everything is driven from one unit count, so key height and legends scale
@@ -1123,6 +1641,7 @@
       el.kbGrip.setAttribute('aria-valuenow', String(Math.round(desired)));
       el.kbGrip.setAttribute('aria-valuetext', Math.round(effective) + ' pixels wide');
     }
+    syncKeyboardSizeUI();
   }
 
   function setKeyboardWidth(width, save) {
@@ -1131,6 +1650,18 @@
     state.settings.keyboardWidth = Math.max(KB_MIN, Math.min(KB_MAX, Math.round(w)));
     applyKeyboardWidth();
     if (save) scheduleSave();
+  }
+
+  /* Scroll-wheel resizing over the keyboard. Wheel up grows the shell, wheel
+     down shrinks it, and a pinned keyboard is re-clamped so it can never be
+     pushed off-screen by the new width. */
+  function kbWheel(e) {
+    if (!el.kbShell) return;
+    var dy = e.deltaY;
+    if (!dy) return;
+    if (e.cancelable) e.preventDefault();
+    setKeyboardWidth(kbDesiredWidth() + (dy < 0 ? KB_STEP : -KB_STEP), true);
+    if (state.settings.keyboardPos) applyKeyboardPosition();
   }
 
   function kbDragStart(e) {
@@ -1176,11 +1707,27 @@
   /* --------------------------------------------------------- keyboard move */
 
   var KB_MARGIN = 8;   /* px kept between the keyboard and the viewport edge */
+  var KB_RAIL_GAP = 16; /* px kept between a dragged keyboard and the rail */
   var kbMove = null;
   var kbTap = null;    /* last strip tap, for double-tap centring */
 
+  /* On desktop the option rail is pinned to the right edge. A dragged
+     keyboard must never slide underneath it, so the horizontal clamp stops
+     short of the rail. */
+  function railLeftEdge() {
+    if (window.innerWidth < 1024) return null;
+    var rail = document.querySelector('.rail');
+    if (!rail || !rail.getBoundingClientRect().width) return null;
+    var left = rail.getBoundingClientRect().left;
+    return isFinite(left) ? left : null;
+  }
+
   function clampKbBox(x, y, w, h) {
     var maxX = Math.max(KB_MARGIN, window.innerWidth - w - KB_MARGIN);
+    var rail = railLeftEdge();
+    if (rail != null) {
+      maxX = Math.min(maxX, Math.max(KB_MARGIN, rail - w - KB_RAIL_GAP));
+    }
     var maxY = Math.max(KB_MARGIN, window.innerHeight - h - KB_MARGIN);
     return {
       x: Math.round(Math.min(maxX, Math.max(KB_MARGIN, x))),
@@ -1351,6 +1898,11 @@
       return { code: entry.code || (CODE_BY_CHAR[entry.key] || {}).code, shift: !!entry.shift };
     }
 
+    if (state.settings.layout === 'english') {
+      var en = NT.bestEnglishKeyFor(remaining);
+      return en ? { code: en.code, shift: !!en.shift } : null;
+    }
+
     var loc = NT.bestRomanKeyFor(remaining);
     return loc ? { code: loc.code, shift: !!loc.shift } : null;
   }
@@ -1393,6 +1945,17 @@
 
   /* ---------------------------------------------------------------- input */
 
+  /* Focus the drill from anywhere: the passage stops being blurred and the
+     activation overlay disappears. The exam clock is deliberately left alone -
+     only a real keystroke should start it. */
+  function activatePassage() {
+    if (!el.capture) return;
+    if (el.textWindow && el.textWindow.classList.contains('focused')) return;
+    try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+    if (el.textWindow) el.textWindow.classList.add('focused');
+    if (!isExam()) beginActivity();
+  }
+
   function beginActivity() {
     var now = performance.now();
 
@@ -1427,7 +1990,8 @@
     session.lastActivity = now;
     el.typingArea.classList.add('started');
     el.typingArea.classList.remove('unfocused');
-    el.startHint.classList.add('hide');
+    el.activateOverlay.classList.add('hide');
+    hideRoundToast();
   }
 
   function flashKey(code) {
@@ -1445,18 +2009,23 @@
 
     var cl = currentCluster();
     if (!cl) return;
+
+    if (isFlowTyping() && out === ' ' && cl.text !== ' ') {
+      skipCurrentWord(cl);
+      updateMetrics();
+      return;
+    }
     var remaining = cl.text.slice(cl.consumed);
 
     if (remaining.indexOf(out) === 0) {
-      countKey(true);
-      cl.consumed += out.length;
+      countKey(true, cl);
+      consumeStep(cl, out.length);
       if (cl.consumed >= cl.text.length) completeCluster(cl);
       else { updateHints(); scheduleSave(); }
     } else {
-      countKey(false);
-      failCluster(cl);
-      updateMetrics();
+      handleWrong(cl);
     }
+    updateMetrics();
   }
 
   /* Strict one-to-one MPP keymap. The key's own output must be a prefix of
@@ -1469,16 +2038,51 @@
 
     var cl = currentCluster();
     if (!cl) return;
+
+    if (isFlowTyping() && out === ' ' && cl.text !== ' ') {
+      skipCurrentWord(cl);
+      updateMetrics();
+      return;
+    }
     var remaining = cl.text.slice(cl.consumed);
 
     if (out && remaining.indexOf(out) === 0) {
-      countKey(true);
-      cl.consumed += out.length;
+      countKey(true, cl);
+      consumeStep(cl, out.length);
       if (cl.consumed >= cl.text.length) completeCluster(cl);
       else { updateHints(); scheduleSave(); }
     } else {
-      countKey(false);
-      failCluster(cl);
+      handleWrong(cl);
+    }
+    updateMetrics();
+  }
+
+  /* English QWERTY: every letter is one physical key. The corpus is
+     lowercase, so Shift (and Caps Lock) still type the same target - the
+     keycap mapping stays 1:1 and learners are not punished for case. */
+  function typeEnglish(keyId, code) {
+    var out = NT.ENGLISH_OUTPUT[keyId];
+    if (out == null) return;
+    if (/^[A-Z]$/.test(out)) out = out.toLowerCase();
+    flashKey(code);
+
+    var cl = currentCluster();
+    if (!cl) return;
+
+    if (isFlowTyping() && out === ' ' && cl.text !== ' ') {
+      skipCurrentWord(cl);
+      updateMetrics();
+      return;
+    }
+    var remaining = cl.text.slice(cl.consumed);
+
+    if (out && remaining.indexOf(out) === 0) {
+      countKey(true, cl);
+      consumeStep(cl, out.length);
+      if (cl.consumed >= cl.text.length) completeCluster(cl);
+      else { updateHints(); scheduleSave(); }
+    } else {
+      handleWrong(cl);
     }
     updateMetrics();
   }
@@ -1490,9 +2094,15 @@
     if (isExam() && exam.ended) return;
     if (isCustom() && custom.finished) return;
 
-    /* Only committed Devanagari advances the lesson; a stray latin commit is
-       ignored in both layouts. */
-    if (!NT.isDevanagariText(text) && text.trim()) return;
+    if (isEnglish()) {
+      /* English commits are plain Latin: fold case to the lowercase corpus. */
+      text = text.toLowerCase();
+      if (!/[a-z ]/.test(text)) return;
+    } else if (!NT.isDevanagariText(text) && text.trim()) {
+      /* Only committed Devanagari advances the lesson; a stray latin commit
+         is ignored in both Nepali layouts. */
+      return;
+    }
 
     beginActivity();
     if (isExam() && exam.ended) return;
@@ -1501,42 +2111,59 @@
     for (var gi = 0; gi < parts.length; gi++) {
       var g = parts[gi];
       var guard = 0;
+      var drifted = false;
 
       while (g && guard++ < 80) {
         var cl = currentCluster();
         if (!cl) break;
 
         if (cl.text === ' ') {
-          if (g.charAt(0) === ' ') { g = g.slice(1); countKey(true); completeCluster(cl); }
-          else { countKey(false); failCluster(cl); break; }
+          if (g.charAt(0) === ' ') {
+            g = g.slice(1);
+            countKey(true, cl);
+            consumeStep(cl, 1);
+            completeCluster(cl);
+          } else {
+            handleWrong(cl);
+            drifted = !isFlowTyping();
+            break;
+          }
           continue;
         }
-        if (g.charAt(0) === ' ') { g = g.slice(1); continue; }
+        if (g.charAt(0) === ' ') {
+          g = g.slice(1);
+          /* Flow mode: a committed space commits the word, exactly like a
+             physical Space keypress. */
+          if (isFlowTyping()) skipCurrentWord(cl);
+          continue;
+        }
 
         var remaining = cl.text.slice(cl.consumed);
 
         if (remaining.indexOf(g) === 0) {          /* g is a prefix of cluster */
-          countKey(true);
-          cl.consumed += g.length;
+          countKey(true, cl);
+          consumeStep(cl, g.length);
           if (cl.consumed >= cl.text.length) completeCluster(cl);
           else { updateHints(); scheduleSave(); }
           g = '';
           continue;
         }
         if (g.indexOf(remaining) === 0) {          /* commit runs past cluster */
-          countKey(true);
-          cl.consumed = cl.text.length;
+          countKey(true, cl);
+          consumeStep(cl, remaining.length);
           g = g.slice(remaining.length);
           completeCluster(cl);
           continue;
         }
 
         /* The commit has drifted away from the lesson text. Flag this one
-           cluster and stop: retrying would mark half the line as wrong. */
-        countKey(false);
-        failCluster(cl);
+           cluster and stop: retrying would mark half the line as wrong. In
+           stop-on-error mode the whole commit stops at the flashed caret. */
+        handleWrong(cl);
+        drifted = !isFlowTyping();
         break;
       }
+      if (drifted) break;
     }
     updateMetrics();
   }
@@ -1596,8 +2223,25 @@
       if (e.key === 'Enter' || e.key === ' ' || e.key.indexOf('Arrow') === 0) return;
     }
 
-    if (e.key === 'Backspace' || e.key === 'Delete' || e.key === 'Enter') {
+    /* Backspace edits in every mode (Adaptive, PSC Exam and Custom): it
+       unwinds the last keystroke or cluster and re-derives the live metrics. */
+    if (e.key === 'Backspace') {
       e.preventDefault();
+      try { el.capture.focus({ preventScroll: true }); } catch (err) {}
+      if (session && session.started) session.lastActivity = performance.now();
+      handleBackspace();
+      return;
+    }
+    if (e.key === 'Delete') {
+      e.preventDefault();
+      return;
+    }
+
+    /* Keybr's activation shortcut: Enter focuses the passage from anywhere
+       (no modal open), which clears the blur and hides the overlay button. */
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      activatePassage();
       return;
     }
 
@@ -1614,6 +2258,8 @@
 
     if (state.settings.layout === 'traditional') {
       typeTraditional(info.id, e.code);
+    } else if (state.settings.layout === 'english') {
+      typeEnglish(info.id, e.code);
     } else {
       typeRoman(info.id, e.code);
     }
@@ -1628,11 +2274,23 @@
       lastActivity: 0, correctKeys: 0, wrongKeys: 0, lastWord: '',
       words: {}, wordsCorrect: 0, wordsWrong: 0, nextWordId: 0
     };
-    /* Every mode starts with the caret on Line 1 (top row); Lines 2 and 3
-       below are the upcoming words. No dummy lead-in line. */
-    session.lines.push(makeLine());
-    session.lines.push(makeLine());
-    session.lines.push(makeLine());
+    if (isFiniteRound()) {
+      /* Adaptive two-line round by default: exactly the block's two lines, no
+         scrolling lookahead. Finishing line 2 records the round (see
+         settleAfterAdvance) and loads the next block. */
+      session.finiteRound = true;
+      session.roundTotalWords = 0;
+      session.lines = makeRoundLines();
+      if (!session.lines.length) session.lines.push(makeLine());
+      if (session.lines.length === 1) session.lines.push(makeLine());
+    } else {
+      session.finiteRound = false;
+      /* Every other mode starts with the caret on Line 1 (top row); Lines 2
+         and 3 below are the upcoming words. No dummy lead-in line. */
+      session.lines.push(makeLine());
+      session.lines.push(makeLine());
+      session.lines.push(makeLine());
+    }
     renderLines();
     updateHints();
     updateMetrics();
@@ -1640,8 +2298,8 @@
   }
 
   function resetProgress() {
-    if (!window.confirm('Reset all progress? Learned characters and best scores will be cleared.')) return;
-    state.chars = {};
+    if (!window.confirm('Reset all progress? Learned characters, English and Nepali practice, and best scores will be cleared.')) return;
+    state.progress = { romanized: {}, traditional: {}, english: {} };
     state.best = { wpm: 0, accuracy: 0, score: 0, examNet: 0, examAcc: 0 };
     state.totals = { keys: 0, correct: 0, wrong: 0 };
     /* Back to the defaults: MPP Romanized layout, keyboard in normal flow. */
@@ -1649,6 +2307,7 @@
     state.settings.keyboardPos = null;
     shiftHeld = false;
     buildKeyboard();
+    buildStrip();
     syncSettingsUI();
     applyKeyboardPosition();
     saveNow();
@@ -1745,9 +2404,8 @@
       : 'Personal best: —';
     el.examBest.textContent = best;
 
-    var isTrad = state.settings.layout === 'traditional';
     el.examMeta.textContent = state.settings.examMinutes + ' min · ' +
-      (isTrad ? 'Nepali Traditional' : 'Nepali Romanized') + ' · ' +
+      layoutName() + ' · ' +
       result.keys + ' keystrokes · ' + result.errors + ' errors';
 
     el.examModal.hidden = false;
@@ -1766,7 +2424,7 @@
     try { el.capture.blur(); } catch (e) {}
     el.typingArea.classList.add('exam-locked');
     el.typingArea.classList.remove('unfocused');
-    el.startHint.classList.add('hide');
+    el.activateOverlay.classList.add('hide');
     clearHints();
     if (!el.settingsPop.hidden) closeSettings();
 
@@ -1796,7 +2454,7 @@
     el.capture.readOnly = false;
     el.capture.value = '';
     el.typingArea.classList.remove('exam-locked', 'unfocused', 'started');
-    el.startHint.classList.remove('hide');
+    el.activateOverlay.classList.remove('hide');
     el.examResultBtn.hidden = true;
     newText();
     updateExamClock();
@@ -1813,8 +2471,9 @@
   var customReturnMode = 'adaptive';
 
   function layoutName() {
-    return state.settings.layout === 'traditional'
-      ? 'Nepali Traditional' : 'Nepali Romanized';
+    if (state.settings.layout === 'traditional') return 'Nepali Traditional';
+    if (state.settings.layout === 'english') return 'English QWERTY';
+    return 'Nepali Romanized';
   }
 
   function updateCustomStatus() {
@@ -1912,7 +2571,7 @@
     el.capture.readOnly = false;
     el.capture.value = '';
     el.typingArea.classList.remove('exam-locked', 'unfocused', 'started');
-    el.startHint.classList.remove('hide');
+    el.activateOverlay.classList.remove('hide');
 
     newText();
     updateModeUI();
@@ -1943,7 +2602,7 @@
     el.capture.readOnly = false;
     el.capture.value = '';
     el.typingArea.classList.remove('exam-locked', 'unfocused', 'started');
-    el.startHint.classList.remove('hide');
+    el.activateOverlay.classList.remove('hide');
     newText();
     updateMetrics();
     try { el.capture.focus({ preventScroll: true }); } catch (e) {}
@@ -1957,7 +2616,7 @@
     custom.finished = true;
     el.capture.readOnly = true;
     try { el.capture.blur(); } catch (e) {}
-    el.startHint.classList.add('hide');
+    el.activateOverlay.classList.add('hide');
     clearHints();
     if (!el.settingsPop.hidden) closeSettings();
 
@@ -2046,6 +2705,15 @@
     }
 
     if (mode === 'psc') {
+      /* The PSC bank is Nepali prose, so an English profile drops back to the
+         default Nepali keymap before the exam passage is built. */
+      if (state.settings.layout === 'english') {
+        state.settings.layout = 'romanized';
+        shiftHeld = false;
+        buildKeyboard();
+        buildStrip();
+        syncSettingsUI();
+      }
       resetExam();
     } else {
       exam = { started: false, ended: false, startTime: 0, deadline: 0, result: null };
@@ -2094,6 +2762,10 @@
       el.themeTriggerPill.style.setProperty('--pill-bg', meta.bg);
       el.themeTriggerPill.style.setProperty('--pill-accent', meta.accent);
       el.themeTriggerPill.style.setProperty('--pill-text', meta.ink);
+    }
+    if (el.themeBtn) {
+      el.themeBtn.title = 'Theme · ' + meta.name + ' (Ctrl+Shift+P)';
+      el.themeBtn.setAttribute('aria-label', 'Theme: ' + meta.name);
     }
   }
 
@@ -2184,6 +2856,58 @@
     }
   }
 
+  /* Anchor the compact palette beside the Theme trigger (to its left on
+     desktop), bottom-aligned with it where there is room; below the trigger
+     when the rail has collapsed into a top strip. */
+  function positionThemePalette() {
+    if (!themePicker.open || !el.themeModal || !el.themeBtn) return;
+    var palette = el.themeModal.querySelector('.theme-palette');
+    if (!palette) return;
+    var rect = el.themeBtn.getBoundingClientRect();
+    var w = palette.offsetWidth || 300;
+    var h = palette.offsetHeight || 420;
+    var left = rect.left - w - 8;
+    var top = rect.bottom - h;
+    if (left < 12) {
+      left = Math.max(12, Math.min(rect.left, window.innerWidth - w - 12));
+      top = rect.bottom + 8;
+    }
+    if (top < 12) top = 12;
+    if (top + h > window.innerHeight - 12) {
+      top = Math.max(12, window.innerHeight - h - 12);
+    }
+    palette.style.left = left + 'px';
+    palette.style.top = top + 'px';
+    palette.style.right = 'auto';
+    palette.style.bottom = 'auto';
+  }
+
+  /* Live-preview follows the mouse exactly like the arrow keys: hovering a
+     row paints its theme at once (click/Enter commits, Esc reverts). The
+     list is not rebuilt, so the row under the cursor stays put. */
+  function previewThemeIndex(index) {
+    var items = filteredThemes();
+    if (index < 0 || index >= items.length || index === themePicker.index) return;
+    themePicker.index = index;
+    if (el.themeList) {
+      Array.prototype.forEach.call(
+        el.themeList.querySelectorAll('.theme-item'), function (li, i) {
+          var on = i === index;
+          li.classList.toggle('selected', on);
+          li.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+    }
+    paintTheme(items[index]);
+  }
+
+  function previewThemeFromEvent(e) {
+    var item = e.target && e.target.closest ? e.target.closest('.theme-item') : null;
+    if (!item || !el.themeList) return;
+    var list = Array.prototype.slice.call(el.themeList.querySelectorAll('.theme-item'));
+    var idx = list.indexOf(item);
+    if (idx !== -1) previewThemeIndex(idx);
+  }
+
   function openThemePicker() {
     if (themePicker.open || !el.themeModal) return;
     themePicker.open = true;
@@ -2195,6 +2919,7 @@
     document.body.classList.add('modal-open');
     if (el.themeBtn) el.themeBtn.setAttribute('aria-expanded', 'true');
     renderThemeList();
+    positionThemePalette();
     setTimeout(function () {
       try { el.themeSearch.focus(); } catch (e) {}
     }, 20);
@@ -2263,37 +2988,157 @@
     el.settingsBtn.setAttribute('aria-expanded', 'false');
   }
 
+  var FONT_MIN = 18;
+  var FONT_MAX = 36;
+
+  function clampFontSize(value) {
+    var v = Number(value);
+    if (!isFinite(v)) return defaultFontSize();
+    return Math.max(FONT_MIN, Math.min(FONT_MAX, Math.round(v)));
+  }
+
+  /* Passage size is written inline so it wins over the CSS default and can
+     never be overridden by a theme. */
+  function applyFontSize() {
+    if (!el.textWindow) return;
+    var v = clampFontSize(state.settings.fontSize);
+    state.settings.fontSize = v;
+    el.textWindow.style.fontSize = v + 'px';
+    if (el.fontSize) {
+      el.fontSize.value = String(v);
+      rangeFill(el.fontSize, FONT_MIN, FONT_MAX);
+    }
+    if (el.fontSizeValue) el.fontSizeValue.textContent = String(v);
+  }
+
+  /* A size change invalidates every cached word width, then reflows the three
+     visible lines at once so Line 1-3 never overflow or orphan a word. */
+  function setFontSize(value) {
+    state.settings.fontSize = clampFontSize(value);
+    applyFontSize();
+    clearMeasureCache();
+    reflowLines();
+    scheduleSave();
+  }
+
   function syncSettingsUI() {
     var tw = state.settings.targetWpm;
     el.targetWpm.value = String(tw);
     el.targetWpmValue.textContent = String(tw);
-    var pct = ((tw - 15) / (60 - 15)) * 100;
-    el.targetWpm.style.setProperty('--pct', pct + '%');
+    rangeFill(el.targetWpm, 15, 60);
 
-    var isTrad = state.settings.layout === 'traditional';
-    Array.prototype.forEach.call(el.layoutSeg.querySelectorAll('button'), function (b) {
-      var active = b.dataset.layout === state.settings.layout;
-      b.classList.toggle('active', active);
-      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    [el.layoutSeg, el.railLayoutSeg].forEach(function (group) {
+      if (!group) return;
+      Array.prototype.forEach.call(group.querySelectorAll('button[data-layout]'), function (b) {
+        var active = b.dataset.layout === state.settings.layout;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
     });
-    el.kbLayoutLabel.textContent = isTrad ? 'Nepali Traditional' : 'Nepali Romanized';
-    el.kbSuffix.textContent = isTrad ? 'Preeti-compatible' : 'MPP keymap';
-    el.layoutNote.textContent = isTrad
-      ? 'Traditional Unicode layout, compatible with Preeti-style ASCII typing.'
-      : 'MPP Nepali Unicode Romanized — one glyph per key. Hold Shift for the upper layer.';
 
+    [el.behaviorSeg, el.railBehaviorSeg].forEach(function (group) {
+      if (!group) return;
+      Array.prototype.forEach.call(group.querySelectorAll('button[data-behavior]'), function (b) {
+        var active = normalizeBehavior(b.dataset.behavior) === typingBehavior();
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    });
+
+    if (el.passageModeSeg) {
+      Array.prototype.forEach.call(
+        el.passageModeSeg.querySelectorAll('button[data-passage]'), function (b) {
+          var active = normalizePassageMode(b.dataset.passage) === state.settings.passageMode;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+    }
+
+    if (el.behaviorNote) {
+      el.behaviorNote.textContent = isFlowTyping()
+        ? 'Monkeytype flow: mistakes are marked and the caret moves on, Space commits a word with errors, and Backspace edits back across words.'
+        : 'Keybr stop-on-error: a wrong key flashes the character and holds the caret until the right key is pressed. Backspace still steps back.';
+    }
+
+    document.body.classList.toggle('layout-english', isEnglish());
+    document.body.classList.toggle('layout-traditional', isTraditional());
+
+    el.layoutNote.textContent = isEnglish()
+      ? 'English QWERTY — standard 1:1 letter keys. Adaptive practice unlocks e, n, i, t, r, l, s, a, o, u first.'
+      : isTraditional()
+        ? 'Traditional Unicode layout, compatible with Preeti-style ASCII typing.'
+        : 'MPP Nepali Unicode Romanized — one glyph per key. Hold Shift for the upper layer.';
+
+    if (el.textWindow) el.textWindow.lang = isEnglish() ? 'en' : 'ne';
+    if (el.capture) {
+      el.capture.lang = isEnglish() ? 'en' : 'ne';
+      el.capture.setAttribute('aria-label',
+        isEnglish() ? 'English typing input' : 'Nepali typing input');
+    }
+
+    applyFontSize();
+    syncKeyboardSizeUI();
     updateModeUI();
   }
 
-  function setLayout(layout) {
-    if (layout !== 'traditional' && layout !== 'romanized') return;
-    if (state.settings.layout === layout) return;
-    state.settings.layout = layout;
-    var cl = currentCluster();
-    if (cl) cl.consumed = 0;
-    shiftHeld = false;
-    buildKeyboard();
+  function setTypingBehavior(value) {
+    var v = normalizeBehavior(value);
+    if (!v) return;
+    if (v === typingBehavior()) { syncSettingsUI(); return; }
+    state.settings.typingBehavior = v;
+    /* A held error flash belongs to the old strictness; clear it on the caret. */
+    if (session) {
+      var cl = currentCluster();
+      if (cl) cl.flashError = false;
+    }
     syncSettingsUI();
+    if (session) {
+      renderLines();
+      updateHints();
+    }
+    scheduleSave();
+  }
+
+  function setPassageMode(value) {
+    var v = normalizePassageMode(value);
+    if (!v) return;
+    if (v === state.settings.passageMode) { syncSettingsUI(); return; }
+    state.settings.passageMode = v;
+    syncSettingsUI();
+    scheduleSave();
+    /* The new block shape applies immediately in Adaptive practice. */
+    if (state.settings.mode === 'adaptive') newText();
+  }
+
+  function setLayout(layout) {
+    if (LAYOUTS.indexOf(layout) === -1) return;
+    if (state.settings.layout === layout) return;
+
+    state.settings.layout = layout;
+    shiftHeld = false;
+
+    /* PSC exam prose is Nepali, so choosing English leaves the exam and
+       returns to Adaptive practice rather than serving untypeable text. */
+    if (layout === 'english' && isExam()) {
+      state.settings.mode = 'adaptive';
+      exam = { started: false, ended: false, startTime: 0, deadline: 0, result: null };
+      hideExamModal();
+      el.capture.readOnly = false;
+      el.capture.value = '';
+      el.examResultBtn.hidden = true;
+      el.typingArea.classList.remove('exam-locked', 'unfocused', 'started');
+      el.activateOverlay.classList.remove('hide');
+    }
+
+    buildKeyboard();
+    buildStrip();
+    syncSettingsUI();
+
+    if (isExam()) {
+      resetExam();
+      scheduleSave();
+      return;
+    }
 
     if (isCustom()) {
       if (initCustomFromSettings()) {
@@ -2303,7 +3148,7 @@
         el.capture.readOnly = false;
         el.capture.value = '';
         el.typingArea.classList.remove('exam-locked', 'unfocused', 'started');
-        el.startHint.classList.remove('hide');
+        el.activateOverlay.classList.remove('hide');
         newText();
         updateMetrics();
         scheduleSave();
@@ -2314,8 +3159,8 @@
       return;
     }
 
-    renderLines();
-    updateHints();
+    newText();
+    updateMetrics();
     scheduleSave();
     el.capture.focus({ preventScroll: true });
   }
@@ -2337,6 +3182,7 @@
   });
 
   window.addEventListener('resize', positionPopover);
+  window.addEventListener('resize', positionThemePalette);
   window.addEventListener('scroll', positionPopover, true);
 
   /* Resize grip: pointer events with a mouse fallback, plus keyboard nudges. */
@@ -2376,6 +3222,8 @@
       window.addEventListener('mousemove', kbMoveDrag);
       window.addEventListener('mouseup', kbMoveEnd);
     }
+    /* Wheel over the keyboard resizes it instead of scrolling the page. */
+    el.kbShell.addEventListener('wheel', kbWheel, { passive: false });
     window.addEventListener('resize', function () { applyKeyboardPosition(); });
   }
 
@@ -2428,19 +3276,48 @@
   el.targetWpm.addEventListener('input', function () {
     var v = Number(el.targetWpm.value) || 40;
     state.settings.targetWpm = v;
-    var pct = ((v - 15) / (60 - 15)) * 100;
-    el.targetWpm.style.setProperty('--pct', pct + '%');
+    rangeFill(el.targetWpm, 15, 60);
     el.targetWpmValue.textContent = String(v);
     if (el.speedStat) el.speedStat.title = 'goal ' + v + ' wpm';
     updateMetrics();
     scheduleSave();
   });
 
-  el.layoutSeg.addEventListener('click', function (e) {
+  if (el.fontSize) {
+    el.fontSize.addEventListener('input', function () {
+      setFontSize(el.fontSize.value);
+    });
+  }
+
+  if (el.keyboardSize) {
+    el.keyboardSize.addEventListener('input', function () {
+      setKeyboardWidth(el.keyboardSize.value, true);
+      if (state.settings.keyboardPos) applyKeyboardPosition();
+    });
+  }
+
+  function onLayoutClick(e) {
     var btn = e.target.closest('button[data-layout]');
     if (!btn) return;
     setLayout(btn.dataset.layout);
-  });
+  }
+  el.layoutSeg.addEventListener('click', onLayoutClick);
+  if (el.railLayoutSeg) el.railLayoutSeg.addEventListener('click', onLayoutClick);
+
+  function onBehaviorClick(e) {
+    var btn = e.target.closest('button[data-behavior]');
+    if (!btn) return;
+    setTypingBehavior(btn.dataset.behavior);
+  }
+  if (el.behaviorSeg) el.behaviorSeg.addEventListener('click', onBehaviorClick);
+  if (el.railBehaviorSeg) el.railBehaviorSeg.addEventListener('click', onBehaviorClick);
+
+  function onPassageClick(e) {
+    var btn = e.target.closest('button[data-passage]');
+    if (!btn) return;
+    setPassageMode(btn.dataset.passage);
+  }
+  if (el.passageModeSeg) el.passageModeSeg.addEventListener('click', onPassageClick);
 
   el.newTextBtn.addEventListener('click', function () {
     if (isExam()) resetExam(); else newText();
@@ -2496,6 +3373,9 @@
       scheduleSave();
       closeThemePicker(true);
     });
+    /* Real-time preview on hover / mouse movement over the rows. */
+    el.themeList.addEventListener('pointerover', previewThemeFromEvent);
+    el.themeList.addEventListener('mousemove', previewThemeFromEvent);
   }
 
   if (el.themeModal) {
@@ -2553,14 +3433,24 @@
   el.capture.addEventListener('compositionend', function () {
     setTimeout(drainCapture, 0);
   });
+
+  if (el.activateHint) {
+    el.activateHint.addEventListener('click', function (e) {
+      e.preventDefault();
+      activatePassage();
+    });
+  }
   el.capture.addEventListener('focus', function () {
     el.typingArea.classList.remove('unfocused');
+    if (el.textWindow) el.textWindow.classList.add('focused');
   });
   el.capture.addEventListener('blur', function () {
     el.typingArea.classList.add('unfocused');
+    if (el.textWindow) el.textWindow.classList.remove('focused');
   });
   window.addEventListener('blur', function () {
     el.typingArea.classList.add('unfocused');
+    if (el.textWindow) el.textWindow.classList.remove('focused');
     setShiftHeld(false);
   });
 
@@ -2572,6 +3462,7 @@
   window.addEventListener('focus', function () {
     if (document.activeElement === el.capture) {
       el.typingArea.classList.remove('unfocused');
+      if (el.textWindow) el.textWindow.classList.add('focused');
     }
   });
 
@@ -2613,10 +3504,8 @@
     if (session.started) updateMetrics();
   }, PAUSE);
 
-  if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
-    setTimeout(function () {
-      try { el.capture.focus({ preventScroll: true }); } catch (e) {}
-    }, 60);
-  }
+  /* Neplit opens in Keybr's state: the passage is blurred and waits for the
+     learner to click it or press Enter. Typing any character focuses it
+     straight away, so nothing is lost for fast typists. */
 
 })();

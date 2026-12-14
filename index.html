@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Neplit is a calm, offline-first Nepali typing tutor. Learn the Devanagari keyboard one grapheme at a time.">
+  <meta name="description" content="Neplit is a calm, offline-first Nepali and English typing tutor. Learn one grapheme at a time.">
   <meta name="theme-color" content="#323437">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <!-- manifest.json is attached by the boot script below, and only on
@@ -21,7 +21,9 @@
         sage: 'olive-sage', nordic: 'keybr-dark', matcha: 'olive-sage'
       };
       var VALID = ['keybr-dark', 'keybr-light', 'warm-paper', 'nordic-mist',
-        'olive-sage', 'solar-dusk'];
+        'olive-sage', 'solar-dusk', 'serika-dark', 'serika-light', 'dracula',
+        'monokai', 'botanical', 'carbon', 'gruvbox-dark', 'catppuccin',
+        'tokyo-night', 'paper-white'];
       /* Canvas colour per theme, mirrored from styles.css. The desktop PWA
          window paints its title bar with meta[name="theme-color"], so it is
          kept on the active theme's --bg. */
@@ -31,7 +33,17 @@
         'warm-paper': '#f3ede2',
         'nordic-mist': '#242933',
         'olive-sage': '#e8ede7',
-        'solar-dusk': '#1c242b'
+        'solar-dusk': '#1c242b',
+        'serika-dark': '#323437',
+        'serika-light': '#e1e1e3',
+        'dracula': '#282a36',
+        'monokai': '#272822',
+        'botanical': '#425452',
+        'carbon': '#313131',
+        'gruvbox-dark': '#282828',
+        'catppuccin': '#1e1e2e',
+        'tokyo-night': '#1a1b26',
+        'paper-white': '#ffffff'
       };
       var t = 'keybr-dark';
       try {
@@ -61,145 +73,207 @@
 </head>
 <body>
   <div class="page">
+    <div class="app">
 
-    <header class="topbar">
-      <div class="brand" aria-label="Neplit">
-        <img class="brand-icon" src="assets/icon.svg" alt="" width="24" height="24">
-        <span class="brand-name">Neplit</span>
-      </div>
-      <div class="mode-switch" id="modeSwitch" role="group" aria-label="Practice mode">
-        <button type="button" data-mode="adaptive" class="active" aria-pressed="true">Adaptive</button>
-        <button type="button" data-mode="psc" aria-pressed="false">PSC Exam</button>
-        <button type="button" data-mode="custom" aria-pressed="false">Custom</button>
-      </div>
-      <div class="topbar-actions">
-        <button class="theme-trigger" id="themeBtn" type="button"
-                aria-haspopup="dialog" aria-expanded="false" aria-controls="themeModal"
-                title="Change theme (Ctrl+Shift+P)" aria-label="Change theme">
-          <span class="theme-trigger-name" id="themeTriggerName">Keybr Dark</span>
-          <span class="theme-pill" id="themeTriggerPill" aria-hidden="true">
-            <span class="pill-dot pill-bg"></span>
-            <span class="pill-dot pill-accent"></span>
-            <span class="pill-dot pill-text"></span>
-          </span>
-        </button>
-        <button class="hint-btn" id="hintsBtn" type="button"
-                aria-pressed="true" title="Hide keyboard hints"
-                aria-label="Hide keyboard hints">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="2.5" y="6" width="19" height="12" rx="2.5"></rect>
-            <path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 14h.01M9.5 14h.01M13 14h8"></path>
-          </svg>
-        </button>
-        <button class="settings-btn" id="settingsBtn" type="button"
-                aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsPop"
-                aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.14.3.4.55.71.71.3.16.64.24.98.24H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"></path>
-          </svg>
-        </button>
-      </div>
-    </header>
-
-    <main class="stage">
-
-      <!-- compact Keybr metadata strip -->
-      <section class="meta" aria-label="Live metrics">
-        <div class="meta-summary">
-          <span class="meta-stat" id="speedStat" title="goal 40 wpm">
-            <span class="meta-label">Speed</span>
-            <span class="meta-num"><strong id="wpmValue">0</strong> <span class="meta-unit">wpm</span></span>
-          </span>
-          <span class="meta-sep" aria-hidden="true">·</span>
-          <span class="meta-stat" id="accStat" title="this session">
-            <span class="meta-label">Accuracy</span>
-            <span class="meta-num"><strong id="accValue">100</strong><span class="meta-unit">%</span></span>
-          </span>
-          <span class="meta-sep" aria-hidden="true">·</span>
-          <span class="meta-stat" id="scoreStat" title="best 0">
-            <span class="meta-label" id="scoreLabel">Score</span>
-            <span class="meta-num"><strong id="scoreValue">0</strong><span class="meta-unit" id="scoreUnit"></span></span>
-          </span>
-          <span class="meta-sep" aria-hidden="true">·</span>
-          <span class="meta-stat current-stat" id="currentStat" title="target 40 wpm">
-            <span class="meta-label">Current</span>
-            <span class="key-tile empty" id="currentKeyTile" aria-hidden="true">·</span>
-          </span>
+      <header class="topbar">
+        <div class="brand" aria-label="Neplit">
+          <img class="brand-icon" src="assets/icon.svg" alt="" width="24" height="24">
+          <span class="brand-name">Neplit</span>
         </div>
-        <span class="meta-label strip-label">All keys</span>
-        <div class="char-strip" id="charStrip" role="list"
-             aria-label="All keys: character confidence, most frequent first"></div>
-      </section>
+      </header>
 
-      <!-- PSC exam clock + duration presets -->
-      <section class="exam-bar" id="examBar" aria-label="PSC exam timer" hidden>
-        <div class="exam-clock-wrap">
-          <span class="exam-clock-label">PSC exam</span>
-          <strong class="exam-clock" id="examClock" role="timer" aria-label="Time remaining">05:00</strong>
-          <span class="exam-status" id="examStatus">starts on first key</span>
-        </div>
-        <div class="exam-bar-actions">
-          <div class="exam-presets" id="examPresets" role="group" aria-label="Exam duration">
-            <button type="button" data-minutes="1">1m</button>
-            <button type="button" data-minutes="2">2m</button>
-            <button type="button" data-minutes="5" class="active">5m</button>
+      <!-- Keybr-style right rail: practice modes, quick layout switch and tools -->
+      <aside class="rail" aria-label="Quick options">
+        <div class="rail-group">
+          <div class="rail-title">Practice</div>
+          <div class="mode-switch rail-list" id="modeSwitch" role="group" aria-label="Practice mode">
+            <button type="button" class="rail-item active" data-mode="adaptive" aria-pressed="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 16.5l5-5 3.5 3.5 7-7"></path>
+                <path d="M14 8h5.5v5.5"></path>
+              </svg>
+              <span class="rail-label">Adaptive</span>
+            </button>
+            <button type="button" class="rail-item" data-mode="psc" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.5"></circle>
+                <path d="M12 7.5V12l3 2"></path>
+              </svg>
+              <span class="rail-label">PSC Exam</span>
+            </button>
+            <button type="button" class="rail-item" data-mode="custom" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 6h16M4 12h10M4 18h13"></path>
+              </svg>
+              <span class="rail-label">Custom</span>
+            </button>
           </div>
-          <button class="exam-result-btn" id="examResultBtn" type="button" hidden>Result</button>
         </div>
-      </section>
 
-      <!-- custom text bar -->
-      <section class="exam-bar custom-bar" id="customBar" aria-label="Custom text" hidden>
-        <div class="exam-clock-wrap">
-          <span class="exam-clock-label">Custom</span>
-          <span class="exam-status" id="customStatus">no passage yet</span>
+        <div class="rail-group">
+          <div class="rail-title">Layout</div>
+          <div class="rail-list" id="railLayoutSeg" role="group" aria-label="Keyboard layout">
+            <button type="button" class="rail-item layout-item active" data-layout="romanized"
+                    aria-pressed="true" aria-label="Nepali Romanized" title="Nepali Romanized">Romanized</button>
+            <button type="button" class="rail-item layout-item" data-layout="traditional"
+                    aria-pressed="false" aria-label="Nepali Traditional" title="Nepali Traditional">Traditional</button>
+            <button type="button" class="rail-item layout-item" data-layout="english"
+                    aria-pressed="false" aria-label="English QWERTY" title="English QWERTY">English</button>
+          </div>
         </div>
-        <div class="exam-bar-actions">
-          <button class="exam-result-btn" id="customPasteBtn" type="button">Paste text</button>
-        </div>
-      </section>
 
-      <!-- typing surface -->
-      <section class="typing" id="typingArea" aria-label="Typing practice">
-        <div class="text-window" id="textWindow" lang="ne"></div>
-        <div class="start-hint" id="startHint">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="2.5" y="6" width="19" height="12" rx="2.5"></rect>
-            <path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M6 14h12"></path>
-          </svg>
-          <span>Click here or start typing</span>
+        <div class="rail-group">
+          <div class="rail-title">Typing</div>
+          <div class="rail-list" id="railBehaviorSeg" role="group" aria-label="Typing behavior">
+            <button type="button" class="rail-item layout-item active" data-behavior="flow"
+                    aria-pressed="true" title="Monkeytype — flow on errors, Backspace edits">Monkeytype</button>
+            <button type="button" class="rail-item layout-item" data-behavior="stop-on-error"
+                    aria-pressed="false" title="Keybr — stop on error until the right key is pressed">Keybr</button>
+          </div>
         </div>
-        <textarea class="capture" id="capture" lang="ne" dir="ltr"
-                  autocomplete="off" autocorrect="off" autocapitalize="off"
-                  spellcheck="false" aria-label="Nepali typing input"></textarea>
-      </section>
 
-      <!-- resizable + draggable virtual keyboard -->
-      <section class="keyboard-section" aria-label="Virtual keyboard">
-        <div class="kb-shell" id="kbShell">
-          <div class="kb-drag" id="kbDrag" tabindex="0" role="button"
-               aria-label="Drag to move keyboard. Double-click to center."
-               title="Drag to move · double-click to center"></div>
-          <div class="keyboard" id="keyboard" role="img"
-               aria-label="Nepali keyboard. The next required key is marked with a circular accent ring. In Romanized mode holding Shift shows the upper glyph layer."></div>
-          <div class="kb-grip" id="kbGrip" role="separator" tabindex="0"
-               aria-orientation="horizontal" aria-label="Resize keyboard"
-               aria-valuemin="480" aria-valuemax="960" aria-valuenow="680"
-               title="Drag to resize the keyboard"></div>
+        <div class="rail-group">
+          <div class="rail-title">Tools</div>
+          <button class="rail-item hint-btn" id="hintsBtn" type="button"
+                  aria-pressed="true" title="Hide keyboard hints"
+                  aria-label="Hide keyboard hints">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="6" width="19" height="12" rx="2.5"></rect>
+              <path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 14h.01M9.5 14h.01M13 14h8"></path>
+            </svg>
+            <span class="rail-label">Hints</span>
+          </button>
+          <button class="rail-item settings-btn" id="settingsBtn" type="button"
+                  aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsPop"
+                  aria-label="Settings" title="Settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.14.3.4.55.71.71.3.16.64.24.98.24H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"></path>
+            </svg>
+            <span class="rail-label">Settings</span>
+          </button>
+          <button class="rail-item theme-btn" id="themeBtn" type="button"
+                  aria-haspopup="dialog" aria-expanded="false" aria-controls="themeModal"
+                  title="Theme (Ctrl+Shift+P)" aria-label="Theme">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.6-.3-1.1-.7-1.5-.4-.4-.6-.8-.6-1.3 0-1 .8-1.8 1.9-1.8H16a5 5 0 0 0 5-5C21 6 17 3 12 3z"></path>
+              <circle cx="8" cy="9.5" r="1"></circle>
+              <circle cx="12" cy="7.5" r="1"></circle>
+            </svg>
+            <span class="rail-label">Theme</span>
+            <span class="theme-pill mini" id="themeTriggerPill" aria-hidden="true">
+              <span class="pill-dot pill-bg"></span>
+              <span class="pill-dot pill-accent"></span>
+              <span class="pill-dot pill-text"></span>
+            </span>
+          </button>
         </div>
-        <div class="kb-foot">
-          <span><span id="kbLayoutLabel">Nepali Romanized</span><span class="dot"></span><span id="kbSuffix">MPP keymap</span></span>
-          <span>next key<span class="dot"></span>accent ring</span>
-        </div>
-      </section>
+      </aside>
 
-    </main>
+      <main class="stage">
 
-    <div class="foot">
-      <span><i class="saved-dot" id="savedDot"></i><span id="saveLabel">saved locally</span></span>
-      <span>offline · Intl.Segmenter · grapheme-safe</span>
+        <!-- compact Keybr metadata block: label / value rows, left-aligned -->
+        <section class="meta" aria-label="Live metrics">
+          <div class="meta-row">
+            <span class="meta-key">Metrics:</span>
+            <div class="meta-values">
+              <span class="meta-stat" id="speedStat" title="goal 40 wpm">
+                <span class="meta-label">Speed</span>
+                <span class="meta-num"><strong id="wpmValue">0</strong> <span class="meta-unit">wpm</span></span>
+              </span>
+              <span class="meta-stat" id="accStat" title="this session">
+                <span class="meta-label">Accuracy</span>
+                <span class="meta-num"><strong id="accValue">100</strong><span class="meta-unit">%</span></span>
+              </span>
+              <span class="meta-stat" id="scoreStat" title="best 0">
+                <span class="meta-label" id="scoreLabel">Score</span>
+                <span class="meta-num"><strong id="scoreValue">0</strong><span class="meta-unit" id="scoreUnit"></span></span>
+              </span>
+            </div>
+          </div>
+
+          <div class="meta-row">
+            <span class="meta-key">All keys:</span>
+            <div class="char-strip" id="charStrip" role="list"
+                 aria-label="All keys: character confidence, most frequent first"></div>
+          </div>
+
+          <div class="meta-row">
+            <span class="meta-key">Current key:</span>
+            <div class="current-row">
+              <span class="key-tile empty" id="currentKeyTile" aria-hidden="true">·</span>
+              <span class="current-hint" id="currentHint">Ready</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- PSC exam clock + duration presets -->
+        <section class="exam-bar" id="examBar" aria-label="PSC exam timer" hidden>
+          <div class="exam-clock-wrap">
+            <span class="exam-clock-label">PSC exam</span>
+            <strong class="exam-clock" id="examClock" role="timer" aria-label="Time remaining">05:00</strong>
+            <span class="exam-status" id="examStatus">starts on first key</span>
+          </div>
+          <div class="exam-bar-actions">
+            <div class="exam-presets" id="examPresets" role="group" aria-label="Exam duration">
+              <button type="button" data-minutes="1">1m</button>
+              <button type="button" data-minutes="2">2m</button>
+              <button type="button" data-minutes="5" class="active">5m</button>
+            </div>
+            <button class="exam-result-btn" id="examResultBtn" type="button" hidden>Result</button>
+          </div>
+        </section>
+
+        <!-- custom text bar -->
+        <section class="exam-bar custom-bar" id="customBar" aria-label="Custom text" hidden>
+          <div class="exam-clock-wrap">
+            <span class="exam-clock-label">Custom</span>
+            <span class="exam-status" id="customStatus">no passage yet</span>
+          </div>
+          <div class="exam-bar-actions">
+            <button class="exam-result-btn" id="customPasteBtn" type="button">Paste text</button>
+          </div>
+        </section>
+
+        <!-- typing surface -->
+        <section class="typing" id="typingArea" aria-label="Typing practice">
+          <div class="text-window" id="textWindow" lang="ne">
+            <!-- Keybr-style activation overlay: shown while the passage is
+                 blurred and unfocused, hidden the moment typing starts. -->
+            <div class="activate-overlay" id="activateOverlay">
+              <button type="button" class="activate-hint" id="activateHint">Click or press Enter to activate...</button>
+            </div>
+          </div>
+          <textarea class="capture" id="capture" lang="ne" dir="ltr"
+                    autocomplete="off" autocorrect="off" autocapitalize="off"
+                    spellcheck="false" aria-label="Nepali typing input"></textarea>
+        </section>
+
+        <!-- resizable + draggable virtual keyboard; the area below stays clear -->
+        <section class="keyboard-section" aria-label="Virtual keyboard">
+          <div class="kb-shell" id="kbShell">
+            <div class="kb-drag" id="kbDrag" tabindex="0" role="button"
+                 aria-label="Drag to move keyboard. Double-click to center."
+                 title="Drag to move · double-click to center"></div>
+            <div class="keyboard" id="keyboard" role="img"
+                 aria-label="Nepali keyboard. The next required key is marked with a circular accent ring. In Romanized mode holding Shift shows the upper glyph layer."></div>
+            <div class="kb-grip" id="kbGrip" role="separator" tabindex="0"
+                 aria-orientation="horizontal" aria-label="Resize keyboard"
+                 aria-valuemin="420" aria-valuemax="960" aria-valuenow="680"
+                 title="Drag to resize the keyboard"></div>
+          </div>
+        </section>
+
+      </main>
     </div>
+  </div>
+
+  <!-- brief round summary: shown when a finite two-line block is completed -->
+  <div class="round-toast" id="roundToast" role="status" aria-live="polite" hidden>
+    <span class="round-toast-label">Round</span>
+    <span><strong id="roundWpm">0</strong> wpm</span>
+    <span><strong id="roundAcc">100</strong>%</span>
+    <span>Score <strong id="roundScore">0</strong></span>
   </div>
 
   <!-- settings popover -->
@@ -214,6 +288,42 @@
     </div>
 
     <div class="field">
+      <div class="field-label">Keyboard layout</div>
+      <div class="segmented three layout-seg" id="layoutSeg" role="group" aria-label="Keyboard layout">
+        <button type="button" data-layout="romanized" class="active" aria-pressed="true">Nepali<br>Romanized</button>
+        <button type="button" data-layout="traditional" aria-pressed="false">Nepali<br>Traditional</button>
+        <button type="button" data-layout="english" aria-pressed="false">English<br>QWERTY</button>
+      </div>
+      <p class="seg-note" id="layoutNote">MPP Nepali Unicode Romanized — one glyph per key. Hold Shift for the upper layer.</p>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="fontSize">
+        Font size
+        <span class="field-value"><span id="fontSizeValue">24</span>px</span>
+      </label>
+      <div class="range-wrap">
+        <input id="fontSize" type="range" min="18" max="36" step="1" value="24"
+               aria-label="Passage font size in pixels">
+        <div class="range-ends"><span>18px</span><span>36px</span></div>
+      </div>
+      <p class="seg-note">Scales the passage only. Lines reflow instantly, so no word is ever orphaned.</p>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="keyboardSize">
+        Keyboard size
+        <span class="field-value"><span id="keyboardSizeValue">680</span>px</span>
+      </label>
+      <div class="range-wrap">
+        <input id="keyboardSize" type="range" min="420" max="960" step="20" value="680"
+               aria-label="Keyboard width in pixels">
+        <div class="range-ends"><span>420px</span><span>960px</span></div>
+      </div>
+      <p class="seg-note">Scroll over the keyboard to resize it, or drag its bottom-right corner.</p>
+    </div>
+
+    <div class="field">
       <div class="field-label">Practice mode</div>
       <div class="segmented three" id="settingsModeSeg" role="group" aria-label="Practice mode">
         <button type="button" data-mode="adaptive" class="active" aria-pressed="true">Adaptive</button>
@@ -221,6 +331,24 @@
         <button type="button" data-mode="custom" aria-pressed="false">Custom</button>
       </div>
       <p class="seg-note" id="modeNote">Adaptive practice weights words towards characters you are still learning.</p>
+    </div>
+
+    <div class="field">
+      <div class="field-label">Passage length</div>
+      <div class="segmented two" id="passageModeSeg" role="group" aria-label="Passage length">
+        <button type="button" data-passage="two-line" class="active" aria-pressed="true">2-Line Round</button>
+        <button type="button" data-passage="endless" aria-pressed="false">Endless</button>
+      </div>
+      <p class="seg-note">Adaptive practice finishes a two-line block, records its speed, accuracy and score, then loads the next block.</p>
+    </div>
+
+    <div class="field">
+      <div class="field-label">Typing behavior</div>
+      <div class="segmented two" id="behaviorSeg" role="group" aria-label="Typing behavior">
+        <button type="button" data-behavior="flow" class="active" aria-pressed="true">Monkeytype — Flow</button>
+        <button type="button" data-behavior="stop-on-error" aria-pressed="false">Keybr — Stop on Error</button>
+      </div>
+      <p class="seg-note" id="behaviorNote">Flow advances on mistakes and Backspace edits them; Stop on Error holds the caret until the right key is pressed.</p>
     </div>
 
     <div class="field" id="targetField">
@@ -233,15 +361,6 @@
                aria-label="Target speed in words per minute">
         <div class="range-ends"><span>15</span><span>60</span></div>
       </div>
-    </div>
-
-    <div class="field">
-      <div class="field-label">Keyboard layout</div>
-      <div class="segmented" id="layoutSeg" role="group" aria-label="Keyboard layout">
-        <button type="button" data-layout="traditional" aria-pressed="false">Nepali Traditional</button>
-        <button type="button" data-layout="romanized" class="active" aria-pressed="true">Nepali Romanized</button>
-      </div>
-      <p class="seg-note" id="layoutNote">MPP Nepali Unicode Romanized — one glyph per key. Hold Shift for the upper layer.</p>
     </div>
 
     <div class="field" id="examDurationField" hidden>
@@ -327,11 +446,11 @@
         </button>
       </div>
 
-      <p class="exam-bench">Paste a Nepali passage. Characters your active layout cannot type are removed automatically.</p>
+      <p class="exam-bench">Paste a passage. Characters your active layout cannot type are removed automatically.</p>
 
       <textarea class="custom-input" id="customTextarea" lang="ne" rows="6"
                 placeholder="यहाँ नेपाली अनुच्छेद टाँस्नुहोस्…"
-                aria-label="Custom Nepali passage"></textarea>
+                aria-label="Custom passage"></textarea>
 
       <p class="custom-note" id="customNote" aria-live="polite"></p>
 
