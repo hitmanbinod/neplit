@@ -153,6 +153,14 @@
             </svg>
             <span class="rail-label">Hints</span>
           </button>
+          <button class="rail-item insights-btn" id="insightsBtn" type="button"
+                  aria-haspopup="dialog" aria-expanded="false" aria-controls="insightsModal"
+                  aria-label="Insights & analytics" title="Insights & analytics">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>
+            </svg>
+            <span class="rail-label">Insights</span>
+          </button>
           <button class="rail-item settings-btn" id="settingsBtn" type="button"
                   aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsPop"
                   aria-label="Settings" title="Settings">
@@ -181,6 +189,11 @@
       </aside>
 
       <main class="stage">
+
+        <!-- Unified top workspace: metadata + passage move together as one
+             Keybr-style block. Hovering shows its frame and the right-edge
+             move handle; dragging either repositions the whole block. -->
+        <div class="top-workspace-box" id="topWorkspaceBox">
 
         <!-- compact Keybr metadata block: label / value rows, left-aligned -->
         <section class="meta" aria-label="Live metrics">
@@ -218,6 +231,22 @@
               <span class="key-tile empty" id="currentKeyTile" aria-hidden="true">·</span>
               <span class="current-hint" id="currentHint">Ready</span>
               <span class="current-progress" id="currentProgress" title="" aria-hidden="true"><span class="current-progress-fill" id="currentProgressFill"></span></span>
+              <span class="meta-stat"><span class="meta-label">Last speed</span><span class="meta-num"><strong id="lastSpeedValue">0</strong> <span class="meta-unit">wpm</span></span></span>
+              <span class="meta-stat"><span class="meta-label">Top speed</span><span class="meta-num"><strong id="topSpeedValue">0</strong> <span class="meta-unit">wpm</span></span></span>
+              <span class="meta-stat"><span class="meta-label">Learning rate</span><span class="meta-num"><strong id="learningRateValue">0</strong> <span class="meta-unit">chars/min</span></span></span>
+            </div>
+          </div>
+
+          <div class="meta-row">
+            <span class="meta-key">Accuracy:</span>
+            <span class="accuracy-status" id="accuracyStatus" role="status">No accuracy mistakes.</span>
+          </div>
+
+          <div class="meta-row">
+            <span class="meta-key">Daily goal:</span>
+            <div class="daily-goal">
+              <span class="daily-goal-bar" aria-hidden="true"><span class="daily-goal-fill" id="dailyGoalFill"></span></span>
+              <span class="daily-goal-text" id="dailyGoalText">0 / 15 minutes</span>
             </div>
           </div>
         </section>
@@ -252,9 +281,6 @@
 
         <!-- typing surface -->
         <section class="typing" id="typingArea" aria-label="Typing practice">
-          <div class="passage-drag" id="passageDrag" tabindex="0" role="button"
-               aria-label="Drag to move passage. Double-click or press Home to center."
-               title="Drag to move · double-click to center"></div>
           <div class="text-window" id="textWindow" lang="ne">
             <!-- Keybr-style activation overlay: shown while the passage is
                  blurred and unfocused, hidden the moment typing starts. -->
@@ -269,6 +295,18 @@
                     autocomplete="off" autocorrect="off" autocapitalize="off"
                     spellcheck="false" aria-label="Nepali typing input"></textarea>
         </section>
+
+        <!-- four-way move handle: vertically centred on the right edge of the
+             workspace, revealed on hover/focus/drag. Double-click or Home
+             on it returns the workspace to centred flow. -->
+        <button class="top-workspace-handle" id="topWorkspaceHandle" type="button"
+                aria-label="Drag to move workspace. Double-click or press Home to center."
+                title="Drag to move · double-click to center">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"></path>
+          </svg>
+        </button>
+        </div><!-- /#topWorkspaceBox -->
 
         <!-- resizable + draggable virtual keyboard; the area below stays clear -->
         <section class="keyboard-section" aria-label="Virtual keyboard">
@@ -386,6 +424,19 @@
       <p class="seg-note">A key only counts as mastered once its EWMA speed reaches this target with low errors; raise it and mastered keys are demoted until they speed up.</p>
     </div>
 
+    <div class="field" id="dailyGoalField">
+      <label class="field-label" for="dailyGoalMinutes">
+        Daily goal
+        <span class="field-value"><span id="dailyGoalMinutesValue">15</span> min</span>
+      </label>
+      <div class="range-wrap">
+        <input id="dailyGoalMinutes" type="range" min="5" max="60" step="5" value="15"
+               aria-label="Daily goal in minutes">
+        <div class="range-ends"><span>5 min</span><span>60 min</span></div>
+      </div>
+      <p class="seg-note">Active typing time per calendar day, shown against the goal under the passage metadata.</p>
+    </div>
+
     <div class="field" id="examDurationField" hidden>
       <div class="field-label">Exam duration</div>
       <div class="segmented three" id="examDurationSeg" role="group" aria-label="Exam duration">
@@ -432,6 +483,40 @@
     <div class="settings-actions">
       <button class="btn primary" id="newTextBtn" type="button">New text</button>
       <button class="btn danger" id="resetBtn" type="button">Reset progress</button>
+    </div>
+  </div>
+
+  <!-- Insights & analytics dashboard (offline, computed from local state) -->
+  <div class="exam-modal" id="insightsModal" hidden>
+    <div class="exam-card insights-card" role="dialog" aria-modal="true" aria-labelledby="insightsTitle">
+      <div class="exam-card-head">
+        <div>
+          <h2 class="exam-card-title" id="insightsTitle">Insights</h2>
+        </div>
+        <button class="icon-btn" id="insightsClose" type="button" aria-label="Close insights">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="insights-grid" id="insightsCards"></div>
+
+      <div class="insights-psc" id="insightsPsc"></div>
+
+      <h3 class="insights-heading">WPM &amp; Accuracy trend</h3>
+      <div class="insights-chart" id="insightsChart"></div>
+      <p class="seg-note" id="insightsChartNote"></p>
+
+      <h3 class="insights-heading">Per-key breakdown · <span id="insightsLayout"></span></h3>
+      <div class="insights-keys" id="insightsKeys"></div>
+
+      <div class="exam-actions insights-actions">
+        <button class="btn primary" id="insightsPracticeBtn" type="button">Practice Weakest Keys</button>
+        <button class="btn" id="insightsExportBtn" type="button">Export stats (JSON)</button>
+        <button class="btn danger" id="insightsClearBtn" type="button">Clear session history</button>
+      </div>
+      <p class="exam-meta" id="insightsNote" role="status" aria-live="polite"></p>
     </div>
   </div>
 

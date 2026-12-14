@@ -107,9 +107,15 @@
   ['charStrip', 'settingsBtn', 'settingsPop', 'closeSettings', 'targetWpm',
    'targetWpmValue', 'layoutSeg', 'railLayoutSeg', 'layoutNote', 'newTextBtn',
    'resetBtn', 'fontSize', 'fontSizeValue', 'keyboardSize', 'keyboardSizeValue',
-   'textWindow', 'typingArea', 'capture', 'activateOverlay', 'activateHint', 'passageDrag', 'keyboard',
+   'textWindow', 'typingArea', 'capture', 'activateOverlay', 'activateHint',
+   'topWorkspaceBox', 'topWorkspaceHandle', 'keyboard',
    'kbShell', 'kbGrip', 'kbDrag', 'currentKeyTile', 'currentHint',
    'currentProgress', 'currentProgressFill',
+   'lastSpeedValue', 'topSpeedValue', 'learningRateValue', 'accuracyStatus',
+   'dailyGoalFill', 'dailyGoalText', 'dailyGoalMinutes', 'dailyGoalMinutesValue',
+   'insightsBtn', 'insightsModal', 'insightsClose', 'insightsCards', 'insightsPsc',
+   'insightsChart', 'insightsChartNote', 'insightsKeys', 'insightsLayout',
+   'insightsPracticeBtn', 'insightsExportBtn', 'insightsClearBtn', 'insightsNote',
    'wpmValue', 'accValue', 'consistencyValue', 'consistencyStat', 'scoreValue',
    'scoreLabel', 'scoreUnit',
    'modeSwitch', 'settingsModeSeg', 'modeNote', 'targetField',
@@ -181,7 +187,8 @@
         passageMode: 'two-line', typingBehavior: 'flow',
         fontSize: defaultFontSize(),
         customText: '', customLoop: false, keyboardWidth: 680, keyboardPos: null,
-        passagePos: null, showSpaceDots: true, keyColors: true
+        passagePos: null, showSpaceDots: true, keyColors: true,
+        dailyGoalMinutes: 15
       },
       /* Unlocked key progress is kept per layout, so English practice can
          never overwrite the Devanagari confidence tiles (or vice versa).
@@ -193,7 +200,12 @@
         english: { bigrams: {} }
       },
       best: { wpm: 0, accuracy: 0, score: 0, examNet: 0, examAcc: 0 },
-      totals: { keys: 0, correct: 0, wrong: 0 }
+      totals: { keys: 0, correct: 0, wrong: 0 },
+      /* Insights history: last 50 finished adaptive rounds / PSC exams,
+         plus active practice minutes keyed by local calendar date. Older
+         profiles simply start with empty collections. */
+      history: [],
+      daily: {}
     };
   }
 
@@ -266,6 +278,50 @@
     return out;
   }
 
+  /* Local calendar date (YYYY-MM-DD) used as the daily-goal/history key. */
+  function todayKey(date) {
+    var d = date || new Date();
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' +
+      (day < 10 ? '0' : '') + day;
+  }
+
+  function readHistory(src) {
+    var out = [];
+    if (!Array.isArray(src)) return out;
+    src.forEach(function (row) {
+      if (!row || typeof row !== 'object') return;
+      var wpm = Number(row.wpm), acc = Number(row.acc);
+      if (!isFinite(wpm) || wpm < 0) wpm = 0;
+      if (!isFinite(acc) || acc < 0) acc = 0;
+      out.push({
+        ts: isFinite(Number(row.ts)) ? Number(row.ts) : 0,
+        date: typeof row.date === 'string' ? row.date : '',
+        mode: row.mode === 'psc' ? 'psc' : 'adaptive',
+        layout: LAYOUTS.indexOf(row.layout) !== -1 ? row.layout : 'romanized',
+        wpm: Math.min(999, wpm),
+        acc: Math.min(100, acc),
+        score: isFinite(Number(row.score)) ? Math.max(0, Number(row.score)) : 0,
+        consistency: isFinite(Number(row.consistency))
+          ? Math.max(0, Math.min(100, Number(row.consistency))) : 100,
+        minutes: isFinite(Number(row.minutes))
+          ? Math.max(0, Math.min(1440, Number(row.minutes))) : 0
+      });
+    });
+    return out.slice(-50);
+  }
+
+  function readDaily(src) {
+    var out = {};
+    if (!src || typeof src !== 'object') return out;
+    Object.keys(src).forEach(function (key) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return;
+      var v = Number(src[key]);
+      if (isFinite(v) && v >= 0) out[key] = Math.min(1440, v);
+    });
+    return out;
+  }
+
   function loadState() {
     var s = defaults();
     try {
@@ -317,7 +373,11 @@
           s.settings.theme = normalizeTheme(saved.settings.theme);
         }
         var fs = Number(saved.settings.fontSize);
-        if (isFinite(fs)) s.settings.fontSize = Math.max(18, Math.min(36, Math.round(fs)));
+        if (isFinite(fs)) s.settings.fontSize = clampFontSize(fs);
+        var dg = Number(saved.settings.dailyGoalMinutes);
+        if (isFinite(dg)) {
+          s.settings.dailyGoalMinutes = Math.max(5, Math.min(120, Math.round(dg)));
+        }
         var kw = Number(saved.settings.keyboardWidth);
         if (isFinite(kw) && kw > 0) {
           s.settings.keyboardWidth = Math.max(420, Math.min(960, kw));
@@ -376,6 +436,9 @@
           if (isFinite(v) && v >= 0) s.totals[k] = v | 0;
         });
       }
+
+      s.history = readHistory(saved.history);
+      s.daily = readDaily(saved.daily);
     } catch (e) { /* corrupt or unavailable storage — start fresh */ }
     return s;
   }
@@ -834,7 +897,7 @@
       text: text, consumed: 0, done: false, error: false,
       /* Per-cluster typing history, so Backspace can undo exactly the
          keystrokes, progress record and word result this cluster produced. */
-      steps: [], flashError: false, hadError: false, resultOk: null,
+      steps: [], flashError: false, hadError: false, resultOk: null, skipped: false,
       correctKeys: 0, wrongKeys: 0,
       wordId: wordId == null ? null : wordId
     };
@@ -1120,8 +1183,9 @@
         span.className = 'g';
         if (cl.text === ' ') span.classList.add('space');
         if (cl.done) span.classList.add('done');
-        if (cl.error) span.classList.add('error');
-        if (cl.flashError && !cl.done) span.classList.add('flash-error');
+        if (cl.error) span.classList.add('error', 'err');
+        else if (cl.skipped) span.classList.add('skipped');
+        if (cl.flashError && !cl.done) span.classList.add('flash-error', 'err');
         if (li === active && ci === session.clusterIndex) span.classList.add('current');
         span.textContent = cl.text;
         row.appendChild(span);
@@ -1445,6 +1509,7 @@
   function completeCluster(cl) {
     cl.done = true;
     cl.error = false;
+    cl.skipped = false;
     cl.flashError = false;
     /* A cluster corrected after a flashed mistake still counts as a miss for
        the word result and the confidence tiles. */
@@ -1460,6 +1525,7 @@
   function failCluster(cl) {
     cl.done = true;
     cl.error = true;
+    cl.skipped = false;
     cl.flashError = false;
     cl.hadError = true;
     cl.resultOk = false;
@@ -1486,9 +1552,11 @@
     updateMetrics();
   }
 
-  /* Flow mode: Space commits the current word even mid-word. The word's
-     remaining clusters are marked wrong and the caret lands on the first
-     cluster of the next word, consuming the separator space. */
+  /* Flow mode: Space commits the current word even mid-word. Trailing
+     clusters the user never reached stay visually neutral (.skipped, muted,
+     no red) while still counting as missed for the word result and EWMA;
+     only characters actually typed wrong turn red. The caret lands on the
+     first cluster of the next word, consuming the separator space. */
   function skipCurrentWord(cl) {
     var line = currentLine();
     if (!line || !cl || cl.wordId == null) return false;
@@ -1503,7 +1571,8 @@
       var c = line[i];
       if (c.done) continue;
       c.done = true;
-      c.error = true;
+      c.error = false;
+      c.skipped = true;
       c.flashError = false;
       c.hadError = true;
       c.resultOk = false;
@@ -1574,6 +1643,7 @@
     cl.steps = [];
     cl.done = false;
     cl.error = false;
+    cl.skipped = false;
     cl.flashError = false;
     cl.hadError = false;
     cl.resultOk = null;
@@ -1809,9 +1879,211 @@
       if (s.acc > state.best.accuracy) state.best.accuracy = s.acc;
       if (s.score > state.best.score) state.best.score = s.score;
     }
+    if (s.ms > 1000 && s.keys >= 5) {
+      pushHistory({
+        mode: 'adaptive', layout: state.settings.layout,
+        wpm: Math.round(s.wpm), acc: Math.round(s.acc * 100),
+        score: s.score, consistency: Math.round(s.consistency || 100),
+        minutes: s.ms / 60000
+      });
+    }
     showRoundFocus();
     showRoundToast(s);
     newText();
+  }
+
+  /* ------------------------------------------------- insights & history */
+  /* Session history (last 50 rounds/exams) and per-date active minutes feed
+     the inline Keybr-style insights and the Insights dashboard. Both are
+     sanitised on load, so older profiles simply start empty. */
+
+  function dailyGoalMinutes() {
+    var v = Number(state.settings.dailyGoalMinutes);
+    if (!isFinite(v) || v <= 0) v = 15;
+    return Math.max(5, Math.min(120, Math.round(v)));
+  }
+
+  function totalDailyMinutes() {
+    var sum = 0;
+    Object.keys(state.daily || {}).forEach(function (k) { sum += Number(state.daily[k]) || 0; });
+    return sum;
+  }
+
+  function totalPracticeMinutes() {
+    var daily = totalDailyMinutes();
+    if (daily > 0) return daily;
+    var hist = 0;
+    (state.history || []).forEach(function (h) { hist += Number(h.minutes) || 0; });
+    return hist;
+  }
+
+  function masteredCount() {
+    var n = 0;
+    currentCharList().forEach(function (ch) { if (isMastered(ch)) n++; });
+    return n;
+  }
+
+  function allTimeTopSpeed() {
+    var top = Math.max(Number(state.best.wpm) || 0, Number(state.best.examNet) || 0);
+    (state.history || []).forEach(function (h) {
+      if (Number(h.wpm) > top) top = Number(h.wpm);
+    });
+    return top;
+  }
+
+  function averageNetWpm() {
+    var hist = state.history || [];
+    if (!hist.length) return Math.round(allTimeTopSpeed());
+    var sum = 0;
+    hist.forEach(function (h) { sum += Number(h.wpm) || 0; });
+    return Math.round(sum / hist.length);
+  }
+
+  function overallAccuracyPct() {
+    var t = state.totals || {};
+    var keys = (Number(t.correct) || 0) + (Number(t.wrong) || 0);
+    if (keys > 0) return Math.round(((Number(t.correct) || 0) / keys) * 100);
+    var hist = state.history || [];
+    if (hist.length) {
+      var sum = 0;
+      hist.forEach(function (h) { sum += Number(h.acc) || 0; });
+      return Math.round(sum / hist.length);
+    }
+    return 100;
+  }
+
+  function averageConsistencyPct() {
+    var hist = state.history || [];
+    if (!hist.length) return roundConsistencyPct();
+    var sum = 0;
+    hist.forEach(function (h) { sum += Number(h.consistency) || 0; });
+    return Math.round(sum / hist.length);
+  }
+
+  function dailyStreak() {
+    var streak = 0;
+    var d = new Date();
+    if (!((state.daily[todayKey(d)] || 0) >= 1)) d.setDate(d.getDate() - 1);
+    while (((state.daily[todayKey(d)] || 0) >= 1) && streak <= 3660) {
+      streak++;
+      d.setDate(d.getDate() - 1);
+    }
+    return streak;
+  }
+
+  function pscReadiness() {
+    var net = Number(state.best.examNet) || 0;
+    var acc = Number(state.best.examAcc) || 0;
+    return {
+      net: net, acc: acc, hasData: net > 0,
+      pass: net >= EXAM_PASS_NET && acc >= EXAM_PASS_ACC
+    };
+  }
+
+  function formatMinutes(mins) {
+    var v = Math.round((Number(mins) || 0) * 10) / 10;
+    return String(v);
+  }
+
+  function formatDuration(mins) {
+    var total = Math.round(Number(mins) || 0);
+    if (total < 60) return total + 'm';
+    var h = Math.floor(total / 60), m = total % 60;
+    return m ? h + 'h ' + m + 'm' : h + 'h';
+  }
+
+  function pushHistory(entry) {
+    if (!Array.isArray(state.history)) state.history = [];
+    entry.ts = entry.ts || Date.now();
+    entry.date = entry.date || todayKey();
+    state.history.push(entry);
+    if (state.history.length > 50) state.history = state.history.slice(-50);
+    scheduleSave();
+  }
+
+  /* Most-missed grapheme of the live session (actual wrong keystrokes and
+     space-skipped words both surface here). */
+  function mostMissedInSession() {
+    if (!session || !session.lines) return null;
+    var byLabel = {}, best = null;
+    session.lines.forEach(function (line) {
+      line.forEach(function (cl) {
+        if (cl.text === ' ') return;
+        var errs = (cl.wrongKeys || 0) || ((cl.error || cl.hadError) ? 1 : 0);
+        if (!errs) return;
+        var e = byLabel[cl.text] || (byLabel[cl.text] = { label: cl.text, errors: 0 });
+        e.errors += errs;
+        if (!best || e.errors > best.errors) best = e;
+      });
+    });
+    return best;
+  }
+
+  function updateAccuracyStatus() {
+    if (!el.accuracyStatus) return;
+    var wrong = session ? (session.wrongKeys || 0) : 0;
+    if (!wrong) {
+      el.accuracyStatus.textContent = 'No accuracy mistakes.';
+      el.accuracyStatus.classList.remove('watch');
+      return;
+    }
+    var mm = mostMissedInSession();
+    el.accuracyStatus.textContent = mm
+      ? 'Most missed: ' + mm.label + ' · ' + mm.errors +
+        (mm.errors === 1 ? ' mistake' : ' mistakes')
+      : wrong + (wrong === 1 ? ' mistake' : ' mistakes') + ' this session';
+    el.accuracyStatus.classList.add('watch');
+  }
+
+  function updateDailyGoalUI() {
+    if (!el.dailyGoalText && !el.dailyGoalFill) return;
+    var goal = dailyGoalMinutes();
+    var mins = (state.daily && state.daily[todayKey()]) || 0;
+    if (el.dailyGoalFill) {
+      el.dailyGoalFill.style.width = String(
+        Math.max(0, Math.min(100, (mins / goal) * 100))) + '%';
+    }
+    if (el.dailyGoalText) {
+      el.dailyGoalText.textContent = formatMinutes(mins) + ' / ' + goal + ' minutes';
+    }
+  }
+
+  function updateInlineInsights(s) {
+    if (el.lastSpeedValue) {
+      var last = (state.history && state.history.length)
+        ? state.history[state.history.length - 1].wpm
+        : (s ? s.wpm : 0);
+      el.lastSpeedValue.textContent = String(Math.round(Number(last) || 0));
+    }
+    if (el.topSpeedValue) {
+      var top = allTimeTopSpeed();
+      if (s && Number(s.wpm) > top) top = Number(s.wpm);
+      el.topSpeedValue.textContent = String(Math.round(top));
+    }
+    if (el.learningRateValue) {
+      var mins = totalPracticeMinutes();
+      var rate = mins > 0 ? masteredCount() / mins : 0;
+      el.learningRateValue.textContent = String(Math.round(rate));
+    }
+  }
+
+  /* Active-time accumulator (called from the metrics tick): only counts
+     while the learner is actually typing, never while idle with the tab
+     open, and buckets minutes by local calendar date. */
+  var lastPracticeTick = 0;
+  function accumulatePracticeTime() {
+    var now = performance.now();
+    if (lastPracticeTick && session && session.started && session.lastActivity &&
+        now - session.lastActivity < 3000 && !(isExam() && exam.ended)) {
+      var mins = (now - lastPracticeTick) / 60000;
+      if (mins > 0 && mins < 0.05) {
+        if (!state.daily || typeof state.daily !== 'object') state.daily = {};
+        var k = todayKey();
+        state.daily[k] = Math.min(1440, (Number(state.daily[k]) || 0) + mins);
+        scheduleSave();
+      }
+    }
+    lastPracticeTick = now;
   }
 
   /* --------------------------------------------------------------- metrics */
@@ -1899,6 +2171,10 @@
         ? (session.correctKeys + '/' + s.keys + ' keys')
         : 'this session';
     }
+
+    updateInlineInsights(s);
+    updateAccuracyStatus();
+    updateDailyGoalUI();
 
     if (examMode) {
       if (el.scoreStat) el.scoreStat.title = 'wrong ' + session.wordsWrong;
@@ -2161,9 +2437,14 @@
 
   var KB_MIN = 420;   /* px, drag/wheel floor */
   var KB_MAX = 960;   /* px, drag/wheel ceiling */
-  var KB_STEP = 20;   /* px, one wheel notch */
+  var KB_STEP = 20;   /* px, one grip/slider notch */
+  var KB_WHEEL_STEP = 10; /* px per wheel tick, interpolated by the rAF loop */
   var kbDrag = null;
-  var kbZoomTimer = 0;
+  /* Continuous wheel-zoom state: target/current widths eased per frame so
+     rapid scrolling compounds smoothly instead of stepping and jumping. */
+  var kbZoomTarget = null;
+  var kbZoomCurrent = null;
+  var kbZoomRaf = 0;
 
   function kbDesiredWidth() {
     var w = Number(state.settings.keyboardWidth);
@@ -2213,44 +2494,70 @@
   function setKeyboardWidth(width, save) {
     var w = Number(width);
     if (!isFinite(w)) return;
+    cancelKbZoom();
     state.settings.keyboardWidth = Math.max(KB_MIN, Math.min(KB_MAX, Math.round(w)));
     applyKeyboardWidth();
     if (save) scheduleSave();
   }
 
-  /* Scroll-wheel resizing over the keyboard, anchored to the shell's visual
-     centre. Centred in flow, auto margins keep it centred while the width
-     animates (transition on for this step only, never during grip drags).
-     Pinned at a custom position, the stored left/top shifts by half the
-     rendered size delta so the centre stays put, clamped to the viewport
-     and the right rail. */
-  function kbWheel(e) {
-    if (!el.kbShell) return;
-    var dy = e.deltaY;
-    if (!dy) return;
-    if (e.cancelable) e.preventDefault();
-    var target = Math.max(KB_MIN, Math.min(KB_MAX,
-      kbDesiredWidth() + (dy < 0 ? KB_STEP : -KB_STEP)));
+  /* One wheel tick in keyboard-width px. Classic wheels report ~100 per
+     notch, trackpads report many small deltas, and a bare synthetic event
+     may report 1: normalise to roughly one tick per notch. */
+  function wheelTickUnits(deltaY) {
+    var a = Math.abs(deltaY);
+    var units = a >= 10 ? a / 100 : 1;
+    return Math.max(0.5, Math.min(3, units));
+  }
 
+  function cancelKbZoom() {
+    if (kbZoomRaf) cancelAnimationFrame(kbZoomRaf);
+    kbZoomRaf = 0;
+    kbZoomTarget = null;
+    kbZoomCurrent = null;
+  }
+
+  /* Centre-anchored interpolation: each frame eases the current width toward
+     the wheel target, then -- when the shell is pinned -- shifts left/top by
+     half of the rendered size delta so the visual centre does not drift.
+     Unpinned, the shell stays horizontally centred by its auto margins.
+     Grip dragging cancels the loop and stays strictly 1:1. */
+  function kbZoomFrame() {
+    kbZoomRaf = 0;
+    if (kbZoomTarget == null || !el.kbShell) { kbZoomTarget = null; kbZoomCurrent = null; return; }
+    var before = el.kbShell.getBoundingClientRect();
+    var next = kbZoomCurrent + (kbZoomTarget - kbZoomCurrent) * 0.22;
+    var done = Math.abs(kbZoomTarget - next) < 0.6;
+    if (done) next = kbZoomTarget;
+    kbZoomCurrent = next;
+    state.settings.keyboardWidth = Math.max(KB_MIN, Math.min(KB_MAX, next));
+    applyKeyboardWidth();
     if (state.settings.keyboardPos) {
-      var before = el.kbShell.getBoundingClientRect();
-      setKeyboardWidth(target, true);
       var after = el.kbShell.getBoundingClientRect();
       var pos = state.settings.keyboardPos;
       state.settings.keyboardPos = clampKbPos(
         pos.x - (after.width - before.width) / 2,
         pos.y - (after.height - before.height) / 2);
       applyKeyboardPosition();
-      return;
     }
+    scheduleSave();
+    if (!done) {
+      kbZoomRaf = requestAnimationFrame(kbZoomFrame);
+    } else {
+      kbZoomTarget = null;
+      kbZoomCurrent = null;
+    }
+  }
 
-    el.kbShell.classList.add('kb-zooming');
-    void el.kbShell.offsetWidth; /* force the transition to bind before resizing */
-    setKeyboardWidth(target, true);
-    clearTimeout(kbZoomTimer);
-    kbZoomTimer = setTimeout(function () {
-      if (el.kbShell) el.kbShell.classList.remove('kb-zooming');
-    }, 170);
+  function kbWheel(e) {
+    if (!el.kbShell) return;
+    var dy = e.deltaY;
+    if (!dy) return;
+    if (e.cancelable) e.preventDefault();
+    var base = kbZoomTarget == null ? kbDesiredWidth() : kbZoomTarget;
+    var inc = (dy < 0 ? 1 : -1) * KB_WHEEL_STEP * wheelTickUnits(dy);
+    kbZoomTarget = Math.max(KB_MIN, Math.min(KB_MAX, base + inc));
+    if (kbZoomCurrent == null) kbZoomCurrent = kbDesiredWidth();
+    if (!kbZoomRaf) kbZoomRaf = requestAnimationFrame(kbZoomFrame);
   }
 
   function kbDragStart(e) {
@@ -2265,7 +2572,7 @@
     } catch (err) { /* capture is best-effort */ }
     el.kbGrip.classList.add('dragging');
     document.body.classList.add('kb-resizing');
-    if (el.kbShell) el.kbShell.classList.remove('kb-zooming');
+    cancelKbZoom(); /* grip drag is strictly 1:1, no interpolation tail */
   }
 
   function kbDragMove(e) {
@@ -2319,9 +2626,12 @@
       maxX = Math.min(maxX, Math.max(KB_MARGIN, rail - w - KB_RAIL_GAP));
     }
     var maxY = Math.max(KB_MARGIN, window.innerHeight - h - KB_MARGIN);
+    /* Sub-pixel positions are kept: the centre-anchored zoom compensates by
+       half the per-frame size delta, and rounding here would eat that
+       compensation a fraction at a time and let the centre drift. */
     return {
-      x: Math.round(Math.min(maxX, Math.max(KB_MARGIN, x))),
-      y: Math.round(Math.min(maxY, Math.max(KB_MARGIN, y)))
+      x: Math.min(maxX, Math.max(KB_MARGIN, x)),
+      y: Math.min(maxY, Math.max(KB_MARGIN, y))
     };
   }
 
@@ -2464,64 +2774,105 @@
     scheduleSave();
   }
 
-  /* ---------------------------------------------------------- passage move */
-  /* The passage block (.typing, which carries #textWindow and the capture
-     textarea with it) can be dragged by its slim top handle, exactly like
-     the keyboard: fixed placement clamped out of the right rail, persisted
-     as passagePos, double-click/Home on the handle returns it to flow.
-     Clicking the passage itself is untouched — the handle sits in the gap
-     above the text and only ever starts a move. */
+  /* ------------------------------------------------- top workspace move */
+  /* #topWorkspaceBox (metadata + #textWindow + focus pill) drags as one
+     unit, exactly like the keyboard: fixed placement clamped out of the
+     right rail, persisted as passagePos, double-click/Home on the ✥ handle
+     returns it to centred flow. Only the handle and the box border start a
+     move, so clicking inside #textWindow still activates typing normally. */
   var passageMove = null;
   var passageTap = null;
   var passageCenterDy = 0; /* visual centre compensation while in flow */
+  var FONT_WHEEL_STEP = 0.5; /* px per wheel tick, interpolated by rAF */
+  var fontZoomTarget = null;
+  var fontZoomCurrent = null;
+  var fontZoomRaf = 0;
+
+  function workspaceEl() {
+    return el.topWorkspaceBox || el.typingArea;
+  }
 
   function clampPassagePos(x, y) {
-    var w = el.typingArea ? el.typingArea.offsetWidth : 0;
-    var h = el.typingArea ? el.typingArea.offsetHeight : 0;
+    var box = workspaceEl();
+    var w = box ? box.offsetWidth : 0;
+    var h = box ? box.offsetHeight : 0;
     return clampKbBox(x, y, w, h);
   }
 
   function applyPassagePosition() {
-    if (!el.typingArea) return;
+    var box = workspaceEl();
+    if (!box) return;
     var pos = state.settings.passagePos;
     if (pos && typeof pos.x === 'number' && typeof pos.y === 'number') {
-      var w = el.typingArea.offsetWidth;
+      var w = box.offsetWidth;
       var c = clampPassagePos(pos.x, pos.y);
       state.settings.passagePos = c;
-      if (w) el.typingArea.style.width = w + 'px';
+      if (w) box.style.width = w + 'px';
       passageCenterDy = 0;
-      el.typingArea.classList.add('passage-placed');
-      el.typingArea.style.position = 'fixed';
-      el.typingArea.style.left = c.x + 'px';
-      el.typingArea.style.top = c.y + 'px';
-      el.typingArea.style.margin = '0';
+      box.classList.add('workspace-placed');
+      box.style.position = 'fixed';
+      box.style.left = c.x + 'px';
+      box.style.top = c.y + 'px';
+      box.style.margin = '0';
     } else {
       passageCenterDy = 0;
-      el.typingArea.classList.remove('passage-placed');
-      el.typingArea.style.position = '';
-      el.typingArea.style.left = '';
-      el.typingArea.style.top = '';
-      el.typingArea.style.margin = '';
-      el.typingArea.style.width = '';
+      box.classList.remove('workspace-placed');
+      box.style.position = '';
+      box.style.left = '';
+      box.style.top = '';
+      box.style.margin = '';
+      box.style.width = '';
     }
   }
 
-  function passageMoveStart(e) {
-    if (!el.typingArea || !el.passageDrag || passageMove) return;
-    if (e.button != null && e.button !== 0) return;
+  /* A move may start on the ✥ handle or on the box border (within a few px
+     of any edge) -- never on interactive descendants such as the capture
+     textarea, buttons or the char tiles. */
+  function isWorkspaceBorderHit(e, rect) {
+    var edge = 7;
+    return e.clientX <= rect.left + edge || e.clientX >= rect.right - edge ||
+      e.clientY <= rect.top + edge || e.clientY >= rect.bottom - edge;
+  }
 
-    var now = Date.now();
-    var isDouble = passageTap && now - passageTap.time <= 420 &&
-      Math.abs(passageTap.x - e.clientX) <= 8 && Math.abs(passageTap.y - e.clientY) <= 8;
-    passageTap = { time: now, x: e.clientX, y: e.clientY };
-    if (isDouble) {
-      passageTap = null;
-      if (e.cancelable) e.preventDefault();
-      resetPassagePosition();
-      return;
+  function cancelFontZoom() {
+    if (fontZoomRaf) cancelAnimationFrame(fontZoomRaf);
+    fontZoomRaf = 0;
+    fontZoomTarget = null;
+    fontZoomCurrent = null;
+  }
+
+  function passageMoveStart(e) {
+    var box = workspaceEl();
+    if (!box || passageMove) return;
+    if (e.button != null && e.button !== 0) return;
+    var rect = box.getBoundingClientRect();
+    var onHandle = !!(el.topWorkspaceHandle &&
+      (e.target === el.topWorkspaceHandle || el.topWorkspaceHandle.contains(e.target)));
+    if (!onHandle) {
+      if (e.target && e.target.closest &&
+          e.target.closest('button, input, textarea, select, a')) return;
+      if (!isWorkspaceBorderHit(e, rect)) return;
     }
 
-    var rect = el.typingArea.getBoundingClientRect();
+    /* Two quick taps on the handle centre the workspace again. Detected
+       here because preventing pointerdown suppresses the compatibility
+       dblclick. */
+    if (onHandle) {
+      var now = Date.now();
+      var isDouble = passageTap && now - passageTap.time <= 420 &&
+        Math.abs(passageTap.x - e.clientX) <= 8 && Math.abs(passageTap.y - e.clientY) <= 8;
+      passageTap = { time: now, x: e.clientX, y: e.clientY };
+      if (isDouble) {
+        passageTap = null;
+        if (e.cancelable) e.preventDefault();
+        resetPassagePosition();
+        return;
+      }
+    } else {
+      passageTap = null;
+    }
+
+    cancelFontZoom();
     passageMove = {
       id: e.pointerId != null ? e.pointerId : null,
       offsetX: e.clientX - rect.left,
@@ -2532,18 +2883,19 @@
       height: rect.height
     };
     state.settings.passagePos = { x: rect.left, y: rect.top };
-    el.typingArea.style.width = rect.width + 'px';
+    box.style.width = rect.width + 'px';
     passageCenterDy = 0;
-    el.typingArea.classList.add('passage-placed');
-    el.typingArea.style.position = 'fixed';
-    el.typingArea.style.left = rect.left + 'px';
-    el.typingArea.style.top = rect.top + 'px';
-    el.typingArea.style.margin = '0';
+    box.classList.add('workspace-placed');
+    box.style.position = 'fixed';
+    box.style.left = rect.left + 'px';
+    box.style.top = rect.top + 'px';
+    box.style.margin = '0';
+    box.classList.add('is-dragging');
     document.body.classList.add('passage-moving');
     if (e.cancelable) e.preventDefault();
     try {
-      if (el.passageDrag.setPointerCapture && e.pointerId != null) {
-        el.passageDrag.setPointerCapture(e.pointerId);
+      if (box.setPointerCapture && e.pointerId != null) {
+        box.setPointerCapture(e.pointerId);
       }
     } catch (err) { /* capture is best-effort */ }
   }
@@ -2558,8 +2910,11 @@
     var c = clampKbBox(e.clientX - passageMove.offsetX, e.clientY - passageMove.offsetY,
       passageMove.width, passageMove.height);
     state.settings.passagePos = c;
-    el.typingArea.style.left = c.x + 'px';
-    el.typingArea.style.top = c.y + 'px';
+    var box = workspaceEl();
+    if (box) {
+      box.style.left = c.x + 'px';
+      box.style.top = c.y + 'px';
+    }
   }
 
   function passageMoveEnd() {
@@ -2567,9 +2922,11 @@
     var id = passageMove.id;
     passageMove = null;
     document.body.classList.remove('passage-moving');
+    var box = workspaceEl();
+    if (box) box.classList.remove('is-dragging');
     try {
-      if (el.passageDrag && el.passageDrag.releasePointerCapture && id != null) {
-        el.passageDrag.releasePointerCapture(id);
+      if (box && box.releasePointerCapture && id != null) {
+        box.releasePointerCapture(id);
       }
     } catch (err) { /* ignore */ }
     applyPassagePosition();
@@ -2583,11 +2940,12 @@
   }
 
   function nudgePassagePosition(dx, dy) {
-    if (!el.typingArea) return;
+    var box = workspaceEl();
+    if (!box) return;
     if (!state.settings.passagePos) {
-      var rect = el.typingArea.getBoundingClientRect();
+      var rect = box.getBoundingClientRect();
       state.settings.passagePos = { x: rect.left, y: rect.top };
-      el.typingArea.style.width = rect.width + 'px';
+      box.style.width = rect.width + 'px';
     }
     var pos = state.settings.passagePos;
     state.settings.passagePos = clampPassagePos(pos.x + dx, pos.y + dy);
@@ -2595,21 +2953,36 @@
     scheduleSave();
   }
 
-  /* Wheel over the passage zooms its font size 1px at a time (18–36),
-     synced with the Settings slider, storage and the measure cache via
-     setFontSize. Pinned passages shift by -delta/2 so the centre holds;
-     centred passages get the same compensation as a relative visual offset
-     (the layout below never moves). */
-  function passageWheel(e) {
-    if (!el.textWindow || !el.typingArea) return;
-    if (!e.deltaY) return;
-    if (e.cancelable) e.preventDefault();
-    var oldSize = clampFontSize(state.settings.fontSize);
-    var newSize = clampFontSize(oldSize + (e.deltaY < 0 ? 1 : -1));
-    if (newSize === oldSize) return;
-    var before = el.textWindow.getBoundingClientRect();
-    setFontSize(newSize);
-    var after = el.textWindow.getBoundingClientRect();
+  /* Wheel over the workspace interpolates the passage font size (18–36)
+     through a rAF lerp loop, so font scaling radiates from the block centre
+     instead of jumping a whole pixel per tick. Each frame shifts a pinned
+     workspace by -delta/2 (clamped out of the rail); an unpinned workspace
+     gets the same compensation as a relative visual offset. The width
+     probe cache is dropped and lines reflow only once the zoom settles,
+     synced with the Settings slider and storage throughout. */
+  function fontZoomFrame() {
+    fontZoomRaf = 0;
+    var box = workspaceEl();
+    if (fontZoomTarget == null || !box || !el.textWindow) {
+      fontZoomTarget = null; fontZoomCurrent = null; return;
+    }
+    var before = box.getBoundingClientRect();
+    var next = fontZoomCurrent + (fontZoomTarget - fontZoomCurrent) * 0.22;
+    var done = Math.abs(fontZoomTarget - next) < 0.05;
+    if (done) next = fontZoomTarget;
+    fontZoomCurrent = next;
+    /* Raw float while animating (continuous), clamped to the 18-36 range;
+       the half-step snap in clampFontSize applies on slider/boot sync. */
+    state.settings.fontSize = Math.max(FONT_MIN, Math.min(FONT_MAX, next));
+    el.textWindow.style.fontSize = state.settings.fontSize + 'px';
+    if (el.fontSize) {
+      el.fontSize.value = String(Math.round(state.settings.fontSize));
+      rangeFill(el.fontSize, FONT_MIN, FONT_MAX);
+    }
+    if (el.fontSizeValue) {
+      el.fontSizeValue.textContent = String(Math.round(state.settings.fontSize * 10) / 10);
+    }
+    var after = box.getBoundingClientRect();
     var dw = after.width - before.width;
     var dh = after.height - before.height;
     if (state.settings.passagePos) {
@@ -2618,9 +2991,31 @@
       applyPassagePosition();
     } else {
       passageCenterDy -= dh / 2;
-      el.typingArea.style.position = 'relative';
-      el.typingArea.style.top = passageCenterDy + 'px';
+      box.style.position = 'relative';
+      box.style.top = passageCenterDy + 'px';
     }
+    scheduleSave();
+    if (!done) {
+      fontZoomRaf = requestAnimationFrame(fontZoomFrame);
+    } else {
+      fontZoomTarget = null;
+      fontZoomCurrent = null;
+      clearMeasureCache();
+      reflowLines();
+      scheduleSave();
+    }
+  }
+
+  function passageWheel(e) {
+    if (!el.textWindow || !workspaceEl()) return;
+    if (!e.deltaY) return;
+    if (e.cancelable) e.preventDefault();
+    var base = fontZoomTarget == null
+      ? clampFontSize(state.settings.fontSize) : fontZoomTarget;
+    var inc = (e.deltaY < 0 ? 1 : -1) * FONT_WHEEL_STEP * wheelTickUnits(e.deltaY);
+    fontZoomTarget = clampFontSize(base + inc);
+    if (fontZoomCurrent == null) fontZoomCurrent = clampFontSize(state.settings.fontSize);
+    if (!fontZoomRaf) fontZoomRaf = requestAnimationFrame(fontZoomFrame);
   }
 
 
@@ -2800,7 +3195,7 @@
       countKey(true, cl);
       consumeStep(cl, out.length);
       if (cl.consumed >= cl.text.length) completeCluster(cl);
-      else { updateHints(); scheduleSave(); }
+      else { renderLines(); updateHints(); scheduleSave(); }
     } else {
       handleWrong(cl);
     }
@@ -2829,7 +3224,7 @@
       countKey(true, cl);
       consumeStep(cl, out.length);
       if (cl.consumed >= cl.text.length) completeCluster(cl);
-      else { updateHints(); scheduleSave(); }
+      else { renderLines(); updateHints(); scheduleSave(); }
     } else {
       handleWrong(cl);
     }
@@ -2859,7 +3254,7 @@
       countKey(true, cl);
       consumeStep(cl, out.length);
       if (cl.consumed >= cl.text.length) completeCluster(cl);
-      else { updateHints(); scheduleSave(); }
+      else { renderLines(); updateHints(); scheduleSave(); }
     } else {
       handleWrong(cl);
     }
@@ -2923,7 +3318,7 @@
           countKey(true, cl);
           consumeStep(cl, g.length);
           if (cl.consumed >= cl.text.length) completeCluster(cl);
-          else { updateHints(); scheduleSave(); }
+          else { renderLines(); updateHints(); scheduleSave(); }
           g = '';
           continue;
         }
@@ -2971,6 +3366,11 @@
     }
 
     if (!el.customDoneModal.hidden) return;
+
+    if (el.insightsModal && !el.insightsModal.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); closeInsights(); }
+      return;
+    }
 
     if (!el.settingsPop.hidden) {
       if (e.key === 'Escape') { e.preventDefault(); closeSettings(); }
@@ -3089,6 +3489,8 @@
     };
     state.best = { wpm: 0, accuracy: 0, score: 0, examNet: 0, examAcc: 0 };
     state.totals = { keys: 0, correct: 0, wrong: 0 };
+    state.history = [];
+    state.daily = {};
     /* Back to the defaults: MPP Romanized layout, keyboard in normal flow,
        and the layout default target speed (25 wpm, not user-customised). */
     state.settings.layout = 'romanized';
@@ -3226,6 +3628,12 @@
 
     var result = computeExamResult(examDurationMs());
     exam.result = result;
+    pushHistory({
+      mode: 'psc', layout: state.settings.layout,
+      wpm: Math.round(result.net), acc: Math.round(result.accuracy),
+      score: liveStats().score, consistency: roundConsistencyPct(),
+      minutes: examDurationMs() / 60000
+    });
     updateExamClock();
     updateMetrics();
     showExamModal(result);
@@ -3781,7 +4189,274 @@
     return (el.examModal && !el.examModal.hidden) ||
       (el.customModal && !el.customModal.hidden) ||
       (el.customDoneModal && !el.customDoneModal.hidden) ||
+      (el.insightsModal && !el.insightsModal.hidden) ||
       (el.settingsPop && !el.settingsPop.hidden);
+  }
+
+  /* -------------------------------------------------------------- insights */
+  /* Offline analytics dashboard: summary cards, an inline-SVG WPM/accuracy
+     trend over the last 50 history entries, and per-key/bigram rankings
+     for the active layout. Rendered fresh on every open. */
+
+  function renderInsightsChart() {
+    var wrap = el.insightsChart;
+    if (!wrap) return;
+    var hist = (state.history || []).slice(-50);
+    if (el.insightsChartNote) {
+      el.insightsChartNote.textContent = hist.length
+        ? hist.length + ' sessions · solid = WPM · dashed = accuracy % · red dots = PSC exams'
+        : '';
+    }
+    if (!hist.length) {
+      wrap.innerHTML = '<svg viewBox="0 0 560 170" role="img" aria-label="No sessions yet">' +
+        '<text class="chart-empty" x="280" y="88" text-anchor="middle">' +
+        'Complete a round or PSC exam to see trends.</text></svg>';
+      return;
+    }
+    var W = 560, H = 190, padL = 38, padR = 12, padT = 14, padB = 22;
+    var maxWpm = 50;
+    hist.forEach(function (h) { if (h.wpm > maxWpm) maxWpm = h.wpm; });
+    maxWpm = Math.ceil(maxWpm * 1.15);
+    function X(i) {
+      return padL + (W - padL - padR) * (hist.length === 1 ? 0.5 : i / (hist.length - 1));
+    }
+    function YW(v) { return padT + (H - padT - padB) * (1 - v / maxWpm); }
+    function YA(v) { return padT + (H - padT - padB) * (1 - v / 100); }
+    var out = ['<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="WPM and accuracy trend">'];
+    [0, 0.5, 1].forEach(function (f) {
+      var y = YW(maxWpm * f);
+      out.push('<line class="chart-grid" x1="' + padL + '" y1="' + y.toFixed(1) +
+        '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '"/>');
+      out.push('<text class="chart-axis" x="' + (padL - 5) + '" y="' + (y + 3).toFixed(1) +
+        '" text-anchor="end">' + Math.round(maxWpm * f) + '</text>');
+    });
+    var accPts = hist.map(function (h, i) {
+      return X(i).toFixed(1) + ',' + YA(h.acc).toFixed(1);
+    }).join(' ');
+    if (hist.length > 1) {
+      out.push('<polyline class="chart-acc" points="' + accPts + '"/>');
+    }
+    var adIdx = [];
+    hist.forEach(function (h, i) { if (h.mode === 'adaptive') adIdx.push(i); });
+    if (adIdx.length > 1) {
+      var area = 'M' + X(adIdx[0]).toFixed(1) + ',' + YA(0).toFixed(1);
+      var linePts = [];
+      adIdx.forEach(function (i) {
+        area += ' L' + X(i).toFixed(1) + ',' + YW(hist[i].wpm).toFixed(1);
+        linePts.push(X(i).toFixed(1) + ',' + YW(hist[i].wpm).toFixed(1));
+      });
+      area += ' L' + X(adIdx[adIdx.length - 1]).toFixed(1) + ',' + YA(0).toFixed(1) + ' Z';
+      out.push('<path class="chart-area" d="' + area + '"/>');
+      out.push('<polyline class="chart-line" points="' + linePts.join(' ') + '"/>');
+    }
+    hist.forEach(function (h, i) {
+      var tip = (h.date || '') + ' · ' + h.wpm + ' wpm · ' + h.acc + '%';
+      if (h.mode === 'psc') {
+        out.push('<circle class="chart-psc" cx="' + X(i).toFixed(1) + '" cy="' +
+          YW(h.wpm).toFixed(1) + '" r="4"><title>' + tip + '</title></circle>');
+      } else {
+        out.push('<circle class="chart-point" cx="' + X(i).toFixed(1) + '" cy="' +
+          YW(h.wpm).toFixed(1) + '" r="3.5"><title>' + tip + '</title></circle>');
+      }
+    });
+    out.push('<text class="chart-axis" x="' + (W - padR) + '" y="' + (H - 4) +
+      '" text-anchor="end">wpm</text></svg>');
+    wrap.innerHTML = out.join('');
+  }
+
+  function insightsKeyRow(row, cls) {
+    var div = document.createElement('div');
+    div.className = 'insights-key-row' + (cls ? ' ' + cls : '');
+    var glyph = document.createElement('span');
+    glyph.className = 'key-glyph';
+    glyph.textContent = row.glyph;
+    var stats = document.createElement('span');
+    stats.textContent = row.wpm + ' wpm · ' + row.acc + '% accuracy';
+    var conf = document.createElement('span');
+    conf.className = 'key-conf';
+    conf.textContent = row.conf + '% confidence · ' + row.hits + ' samples';
+    div.appendChild(glyph);
+    div.appendChild(stats);
+    div.appendChild(conf);
+    return div;
+  }
+
+  function insightsKeyGroup(title, rows, cls) {
+    var group = document.createElement('div');
+    group.className = 'insights-key-group';
+    var h = document.createElement('h4');
+    h.textContent = title;
+    group.appendChild(h);
+    var list = document.createElement('div');
+    list.className = 'insights-key-rows';
+    if (!rows.length) {
+      var empty = document.createElement('div');
+      empty.className = 'insights-key-row';
+      empty.textContent = 'No data yet — type a few rounds first.';
+      list.appendChild(empty);
+    } else {
+      rows.forEach(function (row) { list.appendChild(insightsKeyRow(row, cls)); });
+    }
+    group.appendChild(list);
+    return group;
+  }
+
+  function renderInsightsKeys() {
+    var wrap = el.insightsKeys;
+    if (!wrap) return;
+    wrap.textContent = '';
+    if (el.insightsLayout) el.insightsLayout.textContent = layoutName();
+    var ctx = adaptiveContext();
+    var map = activeProgress();
+    var rows = ctx.list.slice(0, ctx.count).map(function (ch) {
+      var st = map[ch];
+      var n = st ? (Number(st.h) || 0) + (Number(st.m) || 0) : 0;
+      return {
+        glyph: ch,
+        hits: charHits(st),
+        wpm: Math.round(keyWpmFor(st)),
+        acc: n ? Math.round(((Number(st.h) || 0) / n) * 100) : 0,
+        conf: Math.round(confidenceFor(st) * 100),
+        confVal: confidenceFor(st)
+      };
+    });
+    var practised = rows.filter(function (r) { return r.hits > 0; });
+    var fastest = practised.slice().sort(function (a, b) { return b.wpm - a.wpm; }).slice(0, 3);
+    var slowest = practised.slice().sort(function (a, b) {
+      if (a.confVal !== b.confVal) return a.confVal - b.confVal;
+      return a.wpm - b.wpm;
+    }).slice(0, 5);
+    wrap.appendChild(insightsKeyGroup('Top fastest keys', fastest, 'fast'));
+    wrap.appendChild(insightsKeyGroup('Slowest bottlenecks', slowest, 'slow'));
+
+    var bigMap = activeBigrams();
+    var bigRows = Object.keys(bigMap).map(function (key) {
+      var e = bigMap[key];
+      return {
+        glyph: key.split('\u0001').join(''),
+        hits: Number(e.n) || 0,
+        wpm: Math.round(60000 / ((Number(e.ewmaMs) || EWMA_INIT_MS) * 5)),
+        acc: Math.round((1 - charEwmaErr(e)) * 100),
+        conf: Math.round(bigramConfidence(e) * 100),
+        ewmaMs: Number(e.ewmaMs) || EWMA_INIT_MS
+      };
+    }).filter(function (r) { return r.hits >= 2; })
+      .sort(function (a, b) { return b.ewmaMs - a.ewmaMs; })
+      .slice(0, 5);
+    wrap.appendChild(insightsKeyGroup('Slowest bigrams & conjuncts', bigRows, 'slow'));
+
+    var all = rows.slice().sort(function (a, b) { return a.confVal - b.confVal; });
+    wrap.appendChild(insightsKeyGroup('All unlocked keys — weakest first', all, ''));
+  }
+
+  function insightsCard(label, value, sub) {
+    var card = document.createElement('div');
+    card.className = 'insight-card';
+    var l = document.createElement('span');
+    l.className = 'insight-label';
+    l.textContent = label;
+    var v = document.createElement('strong');
+    v.textContent = value;
+    card.appendChild(l);
+    card.appendChild(v);
+    if (sub) {
+      var s = document.createElement('span');
+      s.className = 'insight-sub';
+      s.textContent = sub;
+      card.appendChild(s);
+    }
+    return card;
+  }
+
+  function renderInsights() {
+    if (el.insightsCards) {
+      el.insightsCards.textContent = '';
+      var hist = state.history || [];
+      el.insightsCards.appendChild(insightsCard('Top speed',
+        Math.round(allTimeTopSpeed()) + ' wpm', 'all time'));
+      el.insightsCards.appendChild(insightsCard('Average net WPM',
+        averageNetWpm() + ' wpm', hist.length + ' sessions'));
+      el.insightsCards.appendChild(insightsCard('Overall accuracy',
+        overallAccuracyPct() + '%', 'all-time keys'));
+      el.insightsCards.appendChild(insightsCard('Consistency',
+        averageConsistencyPct() + '%', 'rhythm average'));
+      el.insightsCards.appendChild(insightsCard('Practice time',
+        formatDuration(totalPracticeMinutes()), 'active typing'));
+      el.insightsCards.appendChild(insightsCard('Daily streak',
+        String(dailyStreak()), 'day' + (dailyStreak() === 1 ? '' : 's') + ' in a row'));
+    }
+    if (el.insightsPsc) {
+      el.insightsPsc.textContent = '';
+      var span = document.createElement('span');
+      var r = pscReadiness();
+      if (isEnglish()) {
+        span.textContent = 'PSC readiness applies to the Nepali layouts.';
+      } else {
+        span.textContent = 'PSC readiness: at least ' + EXAM_PASS_NET +
+          ' net WPM & ' + EXAM_PASS_ACC + '% accuracy — best ' +
+          r.net.toFixed(1) + ' wpm · ' + r.acc.toFixed(1) + '%';
+      }
+      el.insightsPsc.appendChild(span);
+      if (!isEnglish()) {
+        var badge = document.createElement('span');
+        badge.className = 'exam-badge ' + (r.pass ? 'pass' : 'fail');
+        badge.textContent = r.pass ? 'READY' : (r.hasData ? 'NOT YET' : 'NO EXAM YET');
+        el.insightsPsc.appendChild(badge);
+      }
+    }
+    renderInsightsChart();
+    renderInsightsKeys();
+  }
+
+  function openInsights() {
+    if (!el.insightsModal) return;
+    closeSettings();
+    renderInsights();
+    if (el.insightsNote) el.insightsNote.textContent = '';
+    el.insightsModal.hidden = false;
+    document.body.classList.add('modal-open');
+    if (el.insightsBtn) el.insightsBtn.setAttribute('aria-expanded', 'true');
+    setTimeout(function () {
+      try { el.insightsClose.focus(); } catch (e) {}
+    }, 20);
+  }
+
+  function closeInsights() {
+    if (!el.insightsModal || el.insightsModal.hidden) return;
+    el.insightsModal.hidden = true;
+    document.body.classList.remove('modal-open');
+    if (el.insightsBtn) el.insightsBtn.setAttribute('aria-expanded', 'false');
+    try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  function exportStatsJSON() {
+    try {
+      var payload = {
+        exportedAt: new Date().toISOString(),
+        settings: {
+          layout: state.settings.layout,
+          targetWpm: currentTargetWpm(),
+          dailyGoalMinutes: dailyGoalMinutes()
+        },
+        best: state.best,
+        totals: state.totals,
+        history: state.history || [],
+        daily: state.daily || {},
+        progress: state.progress
+      };
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'neplit-stats.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+      if (el.insightsNote) el.insightsNote.textContent = 'Stats exported as JSON.';
+    } catch (err) {
+      if (el.insightsNote) el.insightsNote.textContent = 'Export is unavailable in this browser.';
+    }
   }
 
   /* -------------------------------------------------------------- settings */
@@ -3816,7 +4491,9 @@
   function clampFontSize(value) {
     var v = Number(value);
     if (!isFinite(v)) return defaultFontSize();
-    return Math.max(FONT_MIN, Math.min(FONT_MAX, Math.round(v)));
+    /* Half-pixel steps: the wheel zoom interpolates continuously and lands
+       on .5 steps, which the Settings slider then snaps to for display. */
+    return Math.max(FONT_MIN, Math.min(FONT_MAX, Math.round(v * 2) / 2));
   }
 
   /* Passage size is written inline so it wins over the CSS default and can
@@ -3836,6 +4513,7 @@
   /* A size change invalidates every cached word width, then reflows the three
      visible lines at once so Line 1-3 never overflow or orphan a word. */
   function setFontSize(value) {
+    cancelFontZoom();
     state.settings.fontSize = clampFontSize(value);
     applyFontSize();
     clearMeasureCache();
@@ -3851,6 +4529,15 @@
       rangeFill(el.targetWpm, TARGET_WPM_MIN, TARGET_WPM_MAX);
     }
     if (el.targetWpmValue) el.targetWpmValue.textContent = String(tw);
+
+    var dg = dailyGoalMinutes();
+    state.settings.dailyGoalMinutes = dg;
+    if (el.dailyGoalMinutes) {
+      el.dailyGoalMinutes.value = String(dg);
+      rangeFill(el.dailyGoalMinutes, 5, 60);
+    }
+    if (el.dailyGoalMinutesValue) el.dailyGoalMinutesValue.textContent = String(dg);
+    updateDailyGoalUI();
 
     [el.layoutSeg, el.railLayoutSeg].forEach(function (group) {
       if (!group) return;
@@ -4075,36 +4762,37 @@
     });
   }
 
-  /* Passage drag handle: drag to reposition, double-click/Home to centre.
-     Wheel over the passage (the capture textarea covers it, so the listener
-     sits on the container) zooms the font around its midpoint. */
-  if (el.passageDrag) {
+  /* Top-workspace drag: the ✥ handle or the box border repositions the
+     whole block; double-click/Home on the handle recentres it. Wheel over
+     the box (the capture textarea covers the passage, so the listener sits
+     on the container) zooms the font around the block midpoint. */
+  if (el.topWorkspaceBox) {
     if (window.PointerEvent) {
-      el.passageDrag.addEventListener('pointerdown', passageMoveStart);
+      el.topWorkspaceBox.addEventListener('pointerdown', passageMoveStart);
       window.addEventListener('pointermove', passageMoveDrag);
       window.addEventListener('pointerup', passageMoveEnd);
       window.addEventListener('pointercancel', passageMoveEnd);
     } else {
-      el.passageDrag.addEventListener('mousedown', passageMoveStart);
+      el.topWorkspaceBox.addEventListener('mousedown', passageMoveStart);
       window.addEventListener('mousemove', passageMoveDrag);
       window.addEventListener('mouseup', passageMoveEnd);
     }
-    el.passageDrag.addEventListener('dblclick', function (e) {
+    el.topWorkspaceBox.addEventListener('wheel', passageWheel, { passive: false });
+    window.addEventListener('resize', function () { applyPassagePosition(); });
+  }
+  if (el.topWorkspaceHandle) {
+    el.topWorkspaceHandle.addEventListener('dblclick', function (e) {
       e.preventDefault();
       resetPassagePosition();
     });
-    el.passageDrag.addEventListener('keydown', function (e) {
+    el.topWorkspaceHandle.addEventListener('keydown', function (e) {
       var step = e.shiftKey ? 60 : 20;
       if (e.key === 'ArrowLeft') { e.preventDefault(); nudgePassagePosition(-step, 0); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); nudgePassagePosition(step, 0); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); nudgePassagePosition(0, -step); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); nudgePassagePosition(0, step); }
-      else if (e.key === 'Home' || e.key === 'Enter') { e.preventDefault(); resetPassagePosition(); }
+      else if (e.key === 'Home') { e.preventDefault(); resetPassagePosition(); }
     });
-  }
-  if (el.typingArea) {
-    el.typingArea.addEventListener('wheel', passageWheel, { passive: false });
-    window.addEventListener('resize', function () { applyPassagePosition(); });
   }
 
   /* Passage reflow: a width/font change from window resize or fullscreen
@@ -4151,6 +4839,17 @@
     updateMetrics();
     scheduleSave();
   });
+
+  if (el.dailyGoalMinutes) {
+    el.dailyGoalMinutes.addEventListener('input', function () {
+      var v = Math.max(5, Math.min(120, Math.round(Number(el.dailyGoalMinutes.value) || 15)));
+      state.settings.dailyGoalMinutes = v;
+      rangeFill(el.dailyGoalMinutes, 5, 60);
+      if (el.dailyGoalMinutesValue) el.dailyGoalMinutesValue.textContent = String(v);
+      updateDailyGoalUI();
+      scheduleSave();
+    });
+  }
 
   if (el.fontSize) {
     el.fontSize.addEventListener('input', function () {
@@ -4288,6 +4987,38 @@
     if (e.target === el.customModal) closeCustomModal();
   });
 
+  if (el.insightsBtn) {
+    el.insightsBtn.addEventListener('click', function () {
+      if (el.insightsModal && !el.insightsModal.hidden) closeInsights(); else openInsights();
+    });
+  }
+  if (el.insightsClose) el.insightsClose.addEventListener('click', closeInsights);
+  if (el.insightsModal) {
+    el.insightsModal.addEventListener('pointerdown', function (e) {
+      if (e.target === el.insightsModal) closeInsights();
+    });
+  }
+  if (el.insightsExportBtn) el.insightsExportBtn.addEventListener('click', exportStatsJSON);
+  if (el.insightsClearBtn) {
+    el.insightsClearBtn.addEventListener('click', function () {
+      if (!window.confirm('Clear session history? Best scores, daily minutes and key progress are kept.')) return;
+      state.history = [];
+      saveNow();
+      renderInsights();
+      if (el.insightsNote) el.insightsNote.textContent = 'Session history cleared.';
+    });
+  }
+  if (el.insightsPracticeBtn) {
+    el.insightsPracticeBtn.addEventListener('click', function () {
+      closeInsights();
+      /* Adaptive word weighting already drills the weakest unlocked keys and
+         slowest bigrams, so a fresh adaptive block is a focused round. */
+      if (state.settings.mode !== 'adaptive') setMode('adaptive');
+      else newText();
+      try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+    });
+  }
+
   el.examResultBtn.addEventListener('click', showExamResult);
   el.examClose.addEventListener('click', hideExamModal);
   el.examRetry.addEventListener('click', function () {
@@ -4382,6 +5113,7 @@
 
   setInterval(function () {
     if (!session) return;
+    accumulatePracticeTime();
     if (isExam()) { tickExam(); return; }
     if (session.started) updateMetrics();
   }, PAUSE);

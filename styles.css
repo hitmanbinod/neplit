@@ -1496,7 +1496,8 @@ body {
 .current-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
   min-height: 22px;
 }
 
@@ -1553,6 +1554,53 @@ body {
 .current-progress-fill.weak { background: #a84a44; }
 .current-progress-fill.learn { background: #35705f; }
 .current-progress-fill.master { background: #1c6e46; }
+
+/* Accuracy status line: clean at 100%, calls out the most-missed grapheme
+   of the current session as soon as a mistake lands. */
+.accuracy-status {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--muted);
+}
+
+.accuracy-status.watch { color: var(--err-fg); }
+
+/* Daily goal: slim progress bar plus elapsed/goal minutes. */
+.daily-goal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 22px;
+  min-width: 0;
+}
+
+.daily-goal-bar {
+  flex: 0 0 120px;
+  width: 120px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.daily-goal-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--ok, var(--green));
+  transition: width 0.25s var(--ease);
+}
+
+.daily-goal-text {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
 
 /* ---------------------------------------------------------------- round focus */
 /* One-line post-round diagnostic below the passage: the top two slowest or
@@ -1699,53 +1747,68 @@ body {
   min-height: 0;
 }
 
-/* Passage drag handle: a slim strip in the gap above the passage, mirroring
-   the keyboard grip. It never overlaps the text, so clicking the passage to
-   activate typing is unaffected. */
-.passage-drag {
+/* Unified top workspace: the metadata block, exam/custom bars and the
+   passage live in one bordered-on-hover container (#topWorkspaceBox) that
+   drags as a single unit. The border is transparent at rest so the canvas
+   stays clean while typing; it fades in on hover/drag, together with the
+   four-way move handle centred on the right edge. */
+.top-workspace-box {
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  padding: 10px 14px 2px;
+  margin: 0 auto 26px;
+  transition: border-color 0.18s var(--ease), background-color 0.18s var(--ease);
+}
+
+.top-workspace-box:hover,
+.top-workspace-box.is-dragging {
+  border-color: var(--line, var(--border));
+}
+
+.top-workspace-handle {
   position: absolute;
-  left: 0;
-  top: -13px;
-  width: 100%;
-  height: 12px;
-  z-index: 6;
-  border-radius: 6px 6px 0 0;
-  background: transparent;
+  right: -13px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 8;
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
   cursor: grab;
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.passage-drag::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 36px;
-  height: 3px;
-  transform: translate(-50%, -50%);
-  border-radius: 999px;
-  background: var(--faint);
   opacity: 0;
-  transition: background 0.18s var(--ease), opacity 0.18s var(--ease);
+  pointer-events: none;
+  transition: opacity 0.18s var(--ease), color 0.18s var(--ease),
+    background-color 0.18s var(--ease);
 }
 
-.typing:hover .passage-drag::before,
-.passage-drag:focus-visible::before,
-body.passage-moving .passage-drag::before {
-  background: var(--accent);
-  opacity: 0.9;
+.top-workspace-handle svg { width: 100%; height: 100%; }
+
+.top-workspace-box:hover .top-workspace-handle,
+.top-workspace-box.is-dragging .top-workspace-handle,
+.top-workspace-handle:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
 }
 
-.passage-drag:focus-visible {
+.top-workspace-handle:hover { color: var(--ink); background: var(--surface-3); }
+.top-workspace-handle:active { cursor: grabbing; }
+
+.top-workspace-handle:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: -2px;
+  outline-offset: 1px;
 }
 
-/* Free placement: once dragged, the passage block is pinned to the viewport
-   below the option rail (z-index 40), like the placed keyboard. */
-.typing.passage-placed {
+/* Free placement: once dragged, the whole workspace is pinned to the
+   viewport below the option rail (z-index 40), like the placed keyboard. */
+.top-workspace-box.workspace-placed {
   position: fixed;
   margin: 0;
   z-index: 25;
@@ -1845,10 +1908,20 @@ body.space-dots-off .g.space::before { display: none; }
 .g.done { color: var(--ink); }
 
 /* soft, eye-friendly error: muted coral text on a translucent tint */
-.g.error {
+.g.error,
+.g.err {
   color: var(--err-fg);
   background: var(--err-bg);
   box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--err-fg) 42%, transparent);
+}
+
+/* Monkeytype space-skip: letters the user never reached stay in the muted
+   untyped state -- no red -- even though the word still counts as missed. */
+.g.done.skipped,
+.g.skipped {
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
 }
 
 /* 2.5px bottom underline caret on the active grapheme cluster. The active
@@ -1990,16 +2063,9 @@ body.hints-off .keyboard-section { display: none; }
   z-index: 30;
 }
 
-/* Centre-anchored wheel zoom: the width transition is switched on only for
-   the wheel step itself. Grip resizing and shell dragging never carry the
-   class (and the body guards below kill transitions outright), so pointer
-   dragging stays 1:1. */
-#kbShell.kb-zooming {
-  transition: width 140ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 220ms ease, color 220ms ease,
-    border-color 220ms ease, fill 220ms ease;
-}
-
+/* Centre-anchored wheel zoom is interpolated in JS with a rAF lerp loop, so
+   the shell carries no width transition at all: wheeling eases through the
+   loop and grip dragging stays 1:1. */
 body.kb-resizing #kbShell,
 body.kb-moving #kbShell { transition: none; }
 
@@ -3071,6 +3137,136 @@ body.modal-open { overflow: hidden; }
   color: var(--muted);
 }
 
+/* ------------------------------------------------------------ insights */
+.insights-card {
+  width: min(720px, 100%);
+}
+
+.insights-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.insight-card {
+  padding: 12px 14px;
+  border: 1px solid var(--line, var(--border-soft));
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.insight-card .insight-label {
+  display: block;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.insight-card strong {
+  font-family: var(--font-ui);
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.insight-card .insight-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.insights-psc {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line, var(--border-soft));
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink-2);
+  font-family: var(--font-ui);
+  font-size: var(--fs-md);
+}
+
+.insights-psc .exam-badge.pass { color: var(--ok, var(--green)); background: var(--green-soft); }
+.insights-psc .exam-badge.fail { color: var(--err-fg); background: var(--err-bg); }
+
+.insights-heading {
+  margin: 22px 0 10px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.insights-chart {
+  border: 1px solid var(--line, var(--border-soft));
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 10px 12px;
+}
+
+.insights-chart svg { display: block; width: 100%; height: auto; }
+
+.insights-chart .chart-grid { stroke: var(--border-soft); stroke-width: 1; }
+.insights-chart .chart-axis { fill: var(--muted); font-size: 10px; font-family: var(--font-ui); }
+.insights-chart .chart-area { fill: var(--accent); opacity: 0.14; }
+.insights-chart .chart-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.insights-chart .chart-acc { fill: none; stroke: var(--ok, var(--green)); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.insights-chart .chart-point { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
+.insights-chart .chart-psc { fill: var(--err-fg); stroke: var(--bg); stroke-width: 1.5; }
+.insights-chart .chart-empty { fill: var(--muted); font-size: 12px; font-family: var(--font-ui); }
+
+.insights-keys { display: flex; flex-direction: column; gap: 14px; }
+
+.insights-key-group h4 {
+  margin: 0 0 6px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.insights-key-rows { display: flex; flex-direction: column; gap: 3px; }
+
+.insights-key-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.insights-key-row .key-glyph {
+  flex: 0 0 34px;
+  font-family: var(--font-ne);
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.insights-key-row.slow .key-glyph { color: var(--err-fg); }
+.insights-key-row.fast .key-glyph { color: var(--ok, var(--green)); }
+.insights-key-row .key-conf { margin-left: auto; color: var(--muted); }
+
+.insights-actions { flex-wrap: wrap; }
+
 /* ---------------------------------------------------------------- motion */
 
 @keyframes fade {
@@ -3197,6 +3393,7 @@ body.passage-moving .key { transition: none; }
   .char { flex-basis: 20px; width: 20px; height: 22px; }
   .char-glyph { font-size: 12px; }
   .key-tile { flex-basis: 20px; width: 20px; height: 22px; }
+  .daily-goal-bar { flex-basis: 64px; width: 64px; }
   .exam-bar { margin-bottom: 12px; }
   .exam-clock { font-size: 24px; }
   .exam-status { display: none; }
