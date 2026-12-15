@@ -108,8 +108,8 @@
    'targetWpmValue', 'layoutSeg', 'railLayoutSeg', 'layoutNote', 'newTextBtn',
    'resetBtn', 'fontSize', 'fontSizeValue', 'keyboardSize', 'keyboardSizeValue',
    'textWindow', 'typingArea', 'capture', 'activateOverlay', 'activateHint',
-   'topWorkspaceBox', 'topWorkspaceHandle', 'keyboard',
-   'kbShell', 'kbGrip', 'kbDrag', 'currentKeyTile', 'currentHint',
+   'topWorkspaceBox', 'topWorkspaceHandle', 'wsDrag', 'keyboard',
+   'kbShell', 'kbGrip', 'kbDrag', 'kbMove', 'currentKeyTile', 'currentHint',
    'currentProgress', 'currentProgressFill',
    'lastSpeedValue', 'topSpeedValue', 'learningRateValue', 'accuracyStatus',
    'dailyGoalFill', 'dailyGoalText', 'dailyGoalMinutes', 'dailyGoalMinutesValue',
@@ -1183,6 +1183,11 @@
         span.className = 'g';
         if (cl.text === ' ') span.classList.add('space');
         if (cl.done) span.classList.add('done');
+        /* Keybr stop-on-error: a cluster that was mistyped and then corrected
+           keeps a persistent quiet-red mark in the completed line. */
+        if (cl.done && cl.hadError && !cl.error && !cl.skipped) {
+          span.classList.add('had-error', 'corrected-err');
+        }
         if (cl.error) span.classList.add('error', 'err');
         else if (cl.skipped) span.classList.add('skipped');
         if (cl.flashError && !cl.done) span.classList.add('flash-error', 'err');
@@ -2666,6 +2671,9 @@
      gaps between keys - never on a key, a button or the resize grip. */
   function kbMoveAllowed(target) {
     if (!target || target.nodeType !== 1) return false;
+    /* The bottom-right ✥ anchor is a button but is a move surface, not an
+       action, so it is allowed before the generic button filter. */
+    if (target.closest && target.closest('#kbMove')) return true;
     if (target.closest &&
         target.closest('#kbGrip, .kb-grip, button, [data-key], [data-code], .key')) {
       return false;
@@ -2678,9 +2686,12 @@
     if (e.button != null && e.button !== 0) return;
     if (!kbMoveAllowed(e.target)) return;
 
-    /* Two quick taps on the strip centre the keyboard again. Detected here
-       because preventing pointerdown suppresses the compatibility dblclick. */
-    if (el.kbDrag && (e.target === el.kbDrag || el.kbDrag.contains(e.target))) {
+    /* Two quick taps on the strip or the ✥ anchor centre the keyboard again.
+       Detected here because preventing pointerdown suppresses the
+       compatibility dblclick. */
+    var onStrip = !!(el.kbDrag && (e.target === el.kbDrag || el.kbDrag.contains(e.target)));
+    var onAnchor = !!(el.kbMove && (e.target === el.kbMove || el.kbMove.contains(e.target)));
+    if (onStrip || onAnchor) {
       var now = Date.now();
       var isDouble = kbTap && now - kbTap.time <= 420 &&
         Math.abs(kbTap.x - e.clientX) <= 8 && Math.abs(kbTap.y - e.clientY) <= 8;
@@ -2760,7 +2771,7 @@
   function resetKeyboardPosition() {
     state.settings.keyboardPos = null;
     applyKeyboardPosition();
-    scheduleSave();
+    saveNow(); /* a recentre must survive an immediate reload */
   }
 
   function nudgeKeyboardPosition(dx, dy) {
@@ -2848,16 +2859,17 @@
     var rect = box.getBoundingClientRect();
     var onHandle = !!(el.topWorkspaceHandle &&
       (e.target === el.topWorkspaceHandle || el.topWorkspaceHandle.contains(e.target)));
-    if (!onHandle) {
+    var onStrip = !!(el.wsDrag && (e.target === el.wsDrag || el.wsDrag.contains(e.target)));
+    if (!onHandle && !onStrip) {
       if (e.target && e.target.closest &&
           e.target.closest('button, input, textarea, select, a')) return;
       if (!isWorkspaceBorderHit(e, rect)) return;
     }
 
-    /* Two quick taps on the handle centre the workspace again. Detected
-       here because preventing pointerdown suppresses the compatibility
-       dblclick. */
-    if (onHandle) {
+    /* Two quick taps on the strip or the ✥ anchor centre the workspace again.
+       Detected here because preventing pointerdown suppresses the
+       compatibility dblclick. */
+    if (onHandle || onStrip) {
       var now = Date.now();
       var isDouble = passageTap && now - passageTap.time <= 420 &&
         Math.abs(passageTap.x - e.clientX) <= 8 && Math.abs(passageTap.y - e.clientY) <= 8;
@@ -2936,7 +2948,7 @@
   function resetPassagePosition() {
     state.settings.passagePos = null;
     applyPassagePosition();
-    scheduleSave();
+    saveNow(); /* a recentre must survive an immediate reload */
   }
 
   function nudgePassagePosition(dx, dy) {
@@ -3396,7 +3408,7 @@
     }
 
     var active = document.activeElement;
-    if (active === el.kbGrip || active === el.kbDrag) return;
+    if (active === el.kbGrip || active === el.kbDrag || active === el.wsDrag) return;
     if (active && (active.tagName === 'BUTTON' ||
         (active.tagName === 'INPUT' && active.type === 'range'))) {
       if (e.key === 'Enter' || e.key === ' ' || e.key.indexOf('Arrow') === 0) return;
@@ -4746,21 +4758,30 @@
     window.addEventListener('resize', function () { applyKeyboardPosition(); });
   }
 
-  /* Drag strip: double-click or Home/Enter returns to centred document flow. */
-  if (el.kbDrag) {
-    el.kbDrag.addEventListener('dblclick', function (e) {
+  /* Drag strip and bottom-right ✥ anchor: double-click or Home/Enter returns
+     to centred document flow; arrow keys nudge. Both surfaces share one
+     wiring so the two grab targets behave identically. */
+  function wireKeyboardMoveKeys(node, allowEnter) {
+    if (!node) return;
+    node.addEventListener('dblclick', function (e) {
       e.preventDefault();
       resetKeyboardPosition();
     });
-    el.kbDrag.addEventListener('keydown', function (e) {
+    node.addEventListener('keydown', function (e) {
       var step = e.shiftKey ? 60 : 20;
       if (e.key === 'ArrowLeft') { e.preventDefault(); nudgeKeyboardPosition(-step, 0); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); nudgeKeyboardPosition(step, 0); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); nudgeKeyboardPosition(0, -step); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); nudgeKeyboardPosition(0, step); }
-      else if (e.key === 'Home' || e.key === 'Enter') { e.preventDefault(); resetKeyboardPosition(); }
+      else if (e.key === 'Home' || (allowEnter && e.key === 'Enter')) {
+        e.preventDefault();
+        resetKeyboardPosition();
+      }
     });
   }
+
+  wireKeyboardMoveKeys(el.kbDrag, true);
+  wireKeyboardMoveKeys(el.kbMove, false);
 
   /* Top-workspace drag: the ✥ handle or the box border repositions the
      whole block; double-click/Home on the handle recentres it. Wheel over
@@ -4780,12 +4801,15 @@
     el.topWorkspaceBox.addEventListener('wheel', passageWheel, { passive: false });
     window.addEventListener('resize', function () { applyPassagePosition(); });
   }
-  if (el.topWorkspaceHandle) {
-    el.topWorkspaceHandle.addEventListener('dblclick', function (e) {
+  /* The workspace top strip and its bottom-right ✥ anchor reset/nudge the
+     block the same way the keyboard ones do. */
+  function wirePassageMoveKeys(node) {
+    if (!node) return;
+    node.addEventListener('dblclick', function (e) {
       e.preventDefault();
       resetPassagePosition();
     });
-    el.topWorkspaceHandle.addEventListener('keydown', function (e) {
+    node.addEventListener('keydown', function (e) {
       var step = e.shiftKey ? 60 : 20;
       if (e.key === 'ArrowLeft') { e.preventDefault(); nudgePassagePosition(-step, 0); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); nudgePassagePosition(step, 0); }
@@ -4794,6 +4818,9 @@
       else if (e.key === 'Home') { e.preventDefault(); resetPassagePosition(); }
     });
   }
+
+  wirePassageMoveKeys(el.wsDrag);
+  wirePassageMoveKeys(el.topWorkspaceHandle);
 
   /* Passage reflow: a width/font change from window resize or fullscreen
      rebuilds the three visible lines from the current word without resetting

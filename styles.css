@@ -1749,14 +1749,17 @@ body {
 
 /* Unified top workspace: the metadata block, exam/custom bars and the
    passage live in one bordered-on-hover container (#topWorkspaceBox) that
-   drags as a single unit. The border is transparent at rest so the canvas
-   stays clean while typing; it fades in on hover/drag, together with the
-   four-way move handle centred on the right edge. */
+   drags as a single unit. The outer border is transparent at rest so the
+   canvas stays clean while typing; it fades in on hover/drag, together with
+   the bottom-right four-way move anchor. The top edge carries the same
+   theme-matched drag strip as the keyboard. */
 .top-workspace-box {
   position: relative;
   border: 1px solid transparent;
   border-radius: var(--radius);
-  padding: 10px 14px 2px;
+  /* Top padding reserves room for the full-width drag strip so it never
+     overlaps the first metadata row or swallows a click on it. */
+  padding: 18px 14px 2px;
   margin: 0 auto 26px;
   transition: border-color 0.18s var(--ease), background-color 0.18s var(--ease);
 }
@@ -1766,30 +1769,99 @@ body {
   border-color: var(--line, var(--border));
 }
 
+/* Theme-matched top drag strip - shared verbatim by the workspace block and
+   the keyboard, so both grab bars look and behave identically. Transparent
+   at rest; hovering or dragging reveals a whisper of --surface with a --line
+   hairline and brightens the centred grip pill. The element is not painted
+   at rest, so only its centred pill hints at the grab target. */
+.ws-drag,
+.kb-drag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 14px;
+  z-index: 3;
+  padding: 0;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+
+.top-workspace-box:hover .ws-drag,
+.top-workspace-box.is-dragging .ws-drag,
+.ws-drag:focus-visible,
+.kb-shell:hover .kb-drag,
+.kb-shell.kb-dragging .kb-drag,
+.kb-drag:focus-visible {
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
+  box-shadow: inset 0 -1px 0 var(--line, var(--border-soft));
+}
+
+.ws-drag:active,
+.kb-drag:active { cursor: grabbing; }
+
+.ws-drag::before,
+.kb-drag::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 36px;
+  height: 3px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: var(--faint);
+  opacity: 0.5;
+  transition: background 0.18s var(--ease), opacity 0.18s var(--ease);
+}
+
+.top-workspace-box:hover .ws-drag::before,
+.top-workspace-box.is-dragging .ws-drag::before,
+.ws-drag:focus-visible::before,
+.kb-shell:hover .kb-drag::before,
+.kb-drag:focus-visible::before,
+.kb-shell.kb-dragging .kb-drag::before {
+  background: var(--accent);
+  opacity: 0.9;
+}
+
+.ws-drag:focus-visible,
+.kb-drag:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+/* Minimal, low-profile four-way move anchor in the bottom-right corner of
+   the block (Keybr's exact placement): a bare 14px glyph in --muted that
+   brightens on hover, with no chip or border behind it. */
 .top-workspace-handle {
   position: absolute;
-  right: -13px;
-  top: 50%;
-  transform: translateY(-50%);
+  right: 1px;
+  bottom: 1px;
   z-index: 8;
-  width: 26px;
-  height: 26px;
-  padding: 5px;
+  width: 18px;
+  height: 18px;
+  padding: 2px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--surface-2);
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
   color: var(--muted);
   cursor: grab;
   touch-action: none;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.18s var(--ease), color 0.18s var(--ease),
-    background-color 0.18s var(--ease);
+  transition: opacity 0.18s var(--ease), color 0.18s var(--ease);
 }
 
-.top-workspace-handle svg { width: 100%; height: 100%; }
+.top-workspace-handle svg { width: 14px; height: 14px; display: block; }
 
 .top-workspace-box:hover .top-workspace-handle,
 .top-workspace-box.is-dragging .top-workspace-handle,
@@ -1798,7 +1870,8 @@ body {
   pointer-events: auto;
 }
 
-.top-workspace-handle:hover { color: var(--ink); background: var(--surface-3); }
+.top-workspace-handle:hover,
+.top-workspace-handle:active { color: var(--ink); }
 .top-workspace-handle:active { cursor: grabbing; }
 
 .top-workspace-handle:focus-visible {
@@ -1942,6 +2015,20 @@ body.space-dots-off .g.space::before { display: none; }
   box-shadow: inset 0 -2.5px 0 var(--err-fg);
 }
 
+/* Keybr stop-on-error, corrected mistakes: once the right key finally lands
+   the caret advances, but the character keeps a persistent quiet-red mark in
+   the completed line, so every stumble stays visible for the rest of the
+   round (matching Keybr). Softer than an unresolved .error, and distinct from
+   the active .flash-error block that holds the caret. */
+.g.corrected-err,
+.line.prev .g.corrected-err,
+.line.next .g.corrected-err,
+.typing.started .g.corrected-err {
+  color: var(--err, var(--err-fg));
+  background: color-mix(in srgb, var(--err, var(--err-fg)) 14%, transparent);
+  box-shadow: none;
+}
+
 .typing.unfocused .g.current {
   box-shadow: inset 0 -2.5px 0 color-mix(in srgb, var(--accent) 45%, transparent);
 }
@@ -2047,8 +2134,10 @@ body.hints-off .keyboard-section { display: none; }
   max-width: 100%;
   margin: 0 auto;
   /* The top padding reserves room for the full-width drag strip so it never
-     sits on top of the number row and swallows key presses. */
-  padding: 14px 0 13px;
+     sits on top of the number row and swallows key presses; the bottom
+     padding reserves room for the bottom-right move anchor beside the
+     resize grip. */
+  padding: 14px 0 17px;
   /* Dragging the shell must never start a native text selection (or Edge's
      floating mini-menu) on Windows. */
   user-select: none;
@@ -2070,51 +2159,51 @@ body.kb-resizing #kbShell,
 body.kb-moving #kbShell { transition: none; }
 
 /* Top drag strip - full width, sits in the shell's top padding above the
-   number row. Only the centred pill is painted, and it appears on hover. */
-.kb-drag {
+   number row. Its visuals come from the shared .ws-drag/.kb-drag rule above,
+   so the keyboard and workspace grab bars stay identical. */
+.kb-shell.kb-dragging .kb-drag { cursor: grabbing; }
+
+/* Minimal four-way move anchor in the keyboard's bottom-right corner, parked
+   just left of the resize grip so the two never overlap. Bare --muted glyph,
+   no chip; fades in on hover/drag and brightens on its own hover. */
+.kb-move {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 14px;
-  z-index: 2;
-  border-radius: 6px 6px 0 0;
+  right: 22px;
+  bottom: 1px;
+  z-index: 3;
+  width: 18px;
+  height: 15px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 3px;
   background: transparent;
+  color: var(--muted);
   cursor: grab;
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.kb-drag:active { cursor: grabbing; }
-
-.kb-drag::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 36px;
-  height: 3px;
-  transform: translate(-50%, -50%);
-  border-radius: 999px;
-  background: var(--faint);
   opacity: 0;
-  transition: background 0.18s var(--ease), opacity 0.18s var(--ease);
+  pointer-events: none;
+  transition: opacity 0.18s var(--ease), color 0.18s var(--ease);
 }
 
-.kb-shell:hover .kb-drag::before,
-.kb-drag:focus-visible::before,
-.kb-shell.kb-dragging .kb-drag::before {
-  background: var(--accent);
-  opacity: 0.9;
+.kb-move svg { width: 14px; height: 14px; display: block; }
+
+.kb-shell:hover .kb-move,
+.kb-shell.kb-dragging .kb-move,
+.kb-move:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
 }
 
-.kb-drag:focus-visible {
+.kb-move:hover,
+.kb-move:active { color: var(--ink); }
+.kb-move:active { cursor: grabbing; }
+
+.kb-move:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: -2px;
+  outline-offset: 1px;
 }
-
-.kb-shell.kb-dragging .kb-drag { cursor: grabbing; }
 
 body.kb-moving,
 body.kb-moving * { cursor: grabbing !important; }

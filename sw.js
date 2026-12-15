@@ -1,9 +1,11 @@
 /* ==========================================================================
    Neplit - service worker (offline app shell)
-   Network first: always try the server so edits show up on the next reload
-   without bumping CACHE_NAME; fall back to the cache when the server is
-   stopped or the device is offline. No local font files ship with the app, so
-   fonts resolve from the operating system.
+   Zero-stale network first: every same-origin GET is fetched from the
+   network with cache: 'no-store', so the browser's HTTP disk cache can
+   never hand back an older index.html / styles.css / js file. Fresh 200
+   responses refresh the neplit-v1 cache; the cache is only consulted when
+   the network truly fails (server stopped, device offline). No local font
+   files ship with the app, so fonts resolve from the operating system.
    ========================================================================== */
 'use strict';
 
@@ -50,8 +52,22 @@ function cachePut(request, response) {
   });
 }
 
+/* A bypass-cache copy of the request. Constructing from a navigate-mode
+   request throws in some engines, so fall back to a plain URL request. */
+function freshRequest(request) {
+  try {
+    return new Request(request, { cache: 'no-store' });
+  } catch (e) {
+    return new Request(request.url, {
+      cache: 'no-store',
+      credentials: request.credentials,
+      headers: request.headers
+    });
+  }
+}
+
 function networkFirst(request) {
-  return fetch(request).then(function (response) {
+  return fetch(freshRequest(request)).then(function (response) {
     /* Only store clean first-party 200s. Opaque, redirect and error
        responses stay network-only. */
     if (response && response.status === 200 && response.type === 'basic') {

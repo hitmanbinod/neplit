@@ -191,9 +191,17 @@
       <main class="stage">
 
         <!-- Unified top workspace: metadata + passage move together as one
-             Keybr-style block. Hovering shows its frame and the right-edge
-             move handle; dragging either repositions the whole block. -->
+             Keybr-style block. Hovering shows its frame, the top drag strip
+             and the bottom-right move anchor; dragging any of them
+             repositions the whole block. -->
         <div class="top-workspace-box" id="topWorkspaceBox">
+
+        <!-- Theme-matched top drag strip, identical to the keyboard's: grab it
+             to reposition the whole workspace block; double-click or Home
+             returns it to centred flow. -->
+        <div class="ws-drag" id="wsDrag" tabindex="0" role="button"
+             aria-label="Drag to move workspace. Double-click or press Home to center."
+             title="Drag to move · double-click to center"></div>
 
         <!-- compact Keybr metadata block: label / value rows, left-aligned -->
         <section class="meta" aria-label="Live metrics">
@@ -296,13 +304,13 @@
                     spellcheck="false" aria-label="Nepali typing input"></textarea>
         </section>
 
-        <!-- four-way move handle: vertically centred on the right edge of the
-             workspace, revealed on hover/focus/drag. Double-click or Home
-             on it returns the workspace to centred flow. -->
+        <!-- Minimal Keybr-style four-way move anchor in the bottom-right
+             corner, revealed on hover/focus/drag. Double-click or Home on it
+             returns the workspace to centred flow. -->
         <button class="top-workspace-handle" id="topWorkspaceHandle" type="button"
                 aria-label="Drag to move workspace. Double-click or press Home to center."
                 title="Drag to move · double-click to center">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"></path>
           </svg>
         </button>
@@ -316,6 +324,15 @@
                  title="Drag to move · double-click to center"></div>
             <div class="keyboard" id="keyboard" role="img"
                  aria-label="Nepali keyboard. The next required key is marked with a circular accent ring. In Romanized mode holding Shift shows the upper glyph layer."></div>
+            <!-- Minimal Keybr-style four-way move anchor in the bottom-right
+                 corner, clear of the resize grip; revealed on hover/drag. -->
+            <button class="kb-move" id="kbMove" type="button"
+                    aria-label="Drag to move keyboard. Double-click or press Home to center."
+                    title="Drag to move · double-click to center">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"></path>
+              </svg>
+            </button>
             <div class="kb-grip" id="kbGrip" role="separator" tabindex="0"
                  aria-orientation="horizontal" aria-label="Resize keyboard"
                  aria-valuemin="420" aria-valuemax="960" aria-valuenow="680"
