@@ -25,7 +25,10 @@
         'monokai', 'botanical', 'carbon', 'gruvbox-dark', 'catppuccin',
         'tokyo-night', 'paper-white', 'zen-garden', 'matcha-mist',
         'twilight-ink', 'sandstone-zen', 'obsidian', 'void-amber',
-        'abyssal-blue', 'midnight-rose'];
+        'abyssal-blue', 'midnight-rose', 'nord', 'bento', 'paper',
+        'stealth', 'rose-pine', 'solarized-light', '8008', 'miami-nights',
+        'retrocast', 'laser', 'peach-blossom', 'cyberpunk', 'mint',
+        'strawberry'];
       /* Canvas colour per theme, mirrored from styles.css. The desktop PWA
          window paints its title bar with meta[name="theme-color"], so it is
          kept on the active theme's --bg. */
@@ -53,7 +56,21 @@
         'obsidian': '#111214',
         'void-amber': '#141316',
         'abyssal-blue': '#121820',
-        'midnight-rose': '#171318'
+        'midnight-rose': '#171318',
+        'nord': '#2e3440',
+        'bento': '#2d394d',
+        'paper': '#eeeeee',
+        'stealth': '#010203',
+        'rose-pine': '#191724',
+        'solarized-light': '#fdf6e3',
+        '8008': '#333a45',
+        'miami-nights': '#18181a',
+        'retrocast': '#07585e',
+        'laser': '#221b44',
+        'peach-blossom': '#292929',
+        'cyberpunk': '#1b1429',
+        'mint': '#0d1f1d',
+        'strawberry': '#f6e8ec'
       };
       var t = 'keybr-dark';
       try {
@@ -124,11 +141,29 @@
           <div class="rail-title">Layout</div>
           <div class="rail-list" id="railLayoutSeg" role="group" aria-label="Keyboard layout">
             <button type="button" class="rail-item layout-item active" data-layout="romanized"
-                    aria-pressed="true" aria-label="Nepali Romanized" title="Nepali Romanized">Romanized</button>
+                    aria-pressed="true" aria-label="Nepali Romanized" title="Nepali Romanized">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2.5" y="6" width="19" height="12" rx="2"></rect>
+                <path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M8 14h8"></path>
+              </svg>
+              <span class="rail-label">Romanized</span>
+            </button>
             <button type="button" class="rail-item layout-item" data-layout="traditional"
-                    aria-pressed="false" aria-label="Nepali Traditional" title="Nepali Traditional">Traditional</button>
+                    aria-pressed="false" aria-label="Nepali Traditional" title="Nepali Traditional">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <path d="M7 9h10M7 13h6M7 17h4"></path>
+              </svg>
+              <span class="rail-label">Traditional</span>
+            </button>
             <button type="button" class="rail-item layout-item" data-layout="english"
-                    aria-pressed="false" aria-label="English QWERTY" title="English QWERTY">English</button>
+                    aria-pressed="false" aria-label="English QWERTY" title="English QWERTY">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"></path>
+              </svg>
+              <span class="rail-label">English</span>
+            </button>
           </div>
         </div>
 
@@ -136,9 +171,20 @@
           <div class="rail-title">Typing</div>
           <div class="rail-list" id="railBehaviorSeg" role="group" aria-label="Typing behavior">
             <button type="button" class="rail-item layout-item active" data-behavior="flow"
-                    aria-pressed="true" title="Monkeytype — flow on errors, Backspace edits">Monkeytype</button>
+                    aria-pressed="true" title="Monkeytype — flow on errors, Backspace edits">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6"></path>
+              </svg>
+              <span class="rail-label">Monkeytype</span>
+            </button>
             <button type="button" class="rail-item layout-item" data-behavior="stop-on-error"
-                    aria-pressed="false" title="Keybr — stop on error until the right key is pressed">Keybr</button>
+                    aria-pressed="false" title="Keybr — stop on error until the right key is pressed">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="8.5"></circle>
+                <path d="M9 12l2 2 4-4"></path>
+              </svg>
+              <span class="rail-label">Keybr</span>
+            </button>
           </div>
         </div>
 
@@ -175,10 +221,12 @@
                   title="Theme (Ctrl+Shift+P)" aria-label="Theme">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.6-.3-1.1-.7-1.5-.4-.4-.6-.8-.6-1.3 0-1 .8-1.8 1.9-1.8H16a5 5 0 0 0 5-5C21 6 17 3 12 3z"></path>
-              <circle cx="8" cy="9.5" r="1"></circle>
-              <circle cx="12" cy="7.5" r="1"></circle>
+              <circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"></circle>
+              <circle cx="11.5" cy="7.5" r="1" fill="currentColor" stroke="none"></circle>
+              <circle cx="15.5" cy="9.5" r="1" fill="currentColor" stroke="none"></circle>
+              <circle cx="8.5" cy="14" r="1" fill="currentColor" stroke="none"></circle>
             </svg>
-            <span class="rail-label">Theme</span>
+            <span class="rail-label theme-name" id="themeTriggerName">Theme</span>
             <span class="theme-pill mini" id="themeTriggerPill" aria-hidden="true">
               <span class="pill-dot pill-bg"></span>
               <span class="pill-dot pill-accent"></span>
@@ -376,147 +424,159 @@
       </button>
     </div>
 
-    <div class="field">
-      <div class="field-label">Keyboard layout</div>
-      <div class="segmented three layout-seg" id="layoutSeg" role="group" aria-label="Keyboard layout">
-        <button type="button" data-layout="romanized" class="active" aria-pressed="true">Nepali<br>Romanized</button>
-        <button type="button" data-layout="traditional" aria-pressed="false">Nepali<br>Traditional</button>
-        <button type="button" data-layout="english" aria-pressed="false">English<br>QWERTY</button>
-      </div>
-      <p class="seg-note" id="layoutNote">MPP Nepali Unicode Romanized — one glyph per key. Hold Shift for the upper layer.</p>
-    </div>
+    <div class="settings-body">
+      <div class="settings-section">
+        <div class="settings-section-title">Practice &amp; Layout</div>
 
-    <div class="field">
-      <label class="field-label" for="fontSize">
-        Font size
-        <span class="field-value"><span id="fontSizeValue">24</span>px</span>
-      </label>
-      <div class="range-wrap">
-        <input id="fontSize" type="range" min="18" max="36" step="1" value="24"
-               aria-label="Passage font size in pixels">
-        <div class="range-ends"><span>18px</span><span>36px</span></div>
-      </div>
-      <p class="seg-note">Scales the passage only. Lines reflow instantly, so no word is ever orphaned.</p>
-    </div>
-
-    <div class="field">
-      <label class="field-label" for="keyboardSize">
-        Keyboard size
-        <span class="field-value"><span id="keyboardSizeValue">680</span>px</span>
-      </label>
-      <div class="range-wrap">
-        <input id="keyboardSize" type="range" min="420" max="960" step="20" value="680"
-               aria-label="Keyboard width in pixels">
-        <div class="range-ends"><span>420px</span><span>960px</span></div>
-      </div>
-      <p class="seg-note">Scroll over the keyboard to resize it, or drag its bottom-right corner.</p>
-    </div>
-
-    <div class="field">
-      <div class="field-label">Practice mode</div>
-      <div class="segmented three" id="settingsModeSeg" role="group" aria-label="Practice mode">
-        <button type="button" data-mode="adaptive" class="active" aria-pressed="true">Adaptive</button>
-        <button type="button" data-mode="psc" aria-pressed="false">PSC Exam</button>
-        <button type="button" data-mode="custom" aria-pressed="false">Custom</button>
-      </div>
-      <p class="seg-note" id="modeNote">Adaptive practice weights words towards characters you are still learning.</p>
-    </div>
-
-    <div class="field">
-      <div class="field-label">Passage length</div>
-      <div class="segmented two" id="passageModeSeg" role="group" aria-label="Passage length">
-        <button type="button" data-passage="two-line" class="active" aria-pressed="true">2-Line Round</button>
-        <button type="button" data-passage="endless" aria-pressed="false">Endless</button>
-      </div>
-      <p class="seg-note">Adaptive practice finishes a two-line block, records its speed, accuracy and score, then loads the next block.</p>
-    </div>
-
-    <div class="field">
-      <div class="field-label">Typing behavior</div>
-      <div class="segmented two" id="behaviorSeg" role="group" aria-label="Typing behavior">
-        <button type="button" data-behavior="flow" class="active" aria-pressed="true">Monkeytype — Flow</button>
-        <button type="button" data-behavior="stop-on-error" aria-pressed="false">Keybr — Stop on Error</button>
-      </div>
-      <p class="seg-note" id="behaviorNote">Flow advances on mistakes and Backspace edits them; Stop on Error holds the caret until the right key is pressed.</p>
-    </div>
-
-    <div class="field" id="targetField">
-      <label class="field-label" for="targetWpm">
-        Target Speed (WPM)
-        <span class="field-value"><span id="targetWpmValue">25</span> WPM</span>
-      </label>
-      <div class="range-wrap">
-        <input id="targetWpm" type="range" min="20" max="80" step="5" value="25"
-               aria-label="Target Speed (WPM): target speed in words per minute">
-        <div class="range-ends"><span>20</span><span>80</span></div>
-      </div>
-      <p class="seg-note">A key only counts as mastered once its EWMA speed reaches this target with low errors; raise it and mastered keys are demoted until they speed up.</p>
-    </div>
-
-    <div class="field" id="dailyGoalField">
-      <label class="field-label" for="dailyGoalMinutes">
-        Daily goal
-        <span class="field-value"><span id="dailyGoalMinutesValue">15</span> min</span>
-      </label>
-      <div class="range-wrap">
-        <input id="dailyGoalMinutes" type="range" min="5" max="60" step="5" value="15"
-               aria-label="Daily goal in minutes">
-        <div class="range-ends"><span>5 min</span><span>60 min</span></div>
-      </div>
-      <p class="seg-note">Active typing time per calendar day, shown against the goal under the passage metadata.</p>
-    </div>
-
-    <div class="field" id="examDurationField" hidden>
-      <div class="field-label">Exam duration</div>
-      <div class="segmented three" id="examDurationSeg" role="group" aria-label="Exam duration">
-        <button type="button" data-minutes="1">1 min</button>
-        <button type="button" data-minutes="2">2 min</button>
-        <button type="button" data-minutes="5" class="active">5 min</button>
-      </div>
-      <p class="seg-note">The countdown starts on your first keystroke.</p>
-    </div>
-
-    <div class="field switch-field" id="strictPscField" hidden>
-      <div class="switch-row">
-        <div class="switch-copy">
-          <div class="switch-title">Lock submitted words (Strict PSC)</div>
-          <p class="seg-note">Prevents backspacing into already space-committed words, matching strict government exam software.</p>
+        <div class="field">
+          <div class="field-label">Keyboard layout</div>
+          <div class="segmented three layout-seg" id="layoutSeg" role="group" aria-label="Keyboard layout">
+            <button type="button" data-layout="romanized" class="active" aria-pressed="true">Nepali<br>Romanized</button>
+            <button type="button" data-layout="traditional" aria-pressed="false">Nepali<br>Traditional</button>
+            <button type="button" data-layout="english" aria-pressed="false">English<br>QWERTY</button>
+          </div>
+          <p class="seg-note" id="layoutNote">MPP Nepali Unicode Romanized — one glyph per key. Hold Shift for the upper layer.</p>
         </div>
-        <button class="switch" id="strictPscToggle" type="button" role="switch"
-                aria-checked="false" aria-label="Lock submitted words (Strict PSC)"><span></span></button>
-      </div>
-    </div>
 
-    <div class="field switch-field">
-      <div class="switch-row">
-        <div class="switch-copy">
-          <div class="switch-title">Show keyboard hints</div>
-          <p class="seg-note">Hide the on-screen keyboard and the next-key highlight for exam-hall conditions.</p>
+        <div class="field">
+          <div class="field-label">Practice mode</div>
+          <div class="segmented three" id="settingsModeSeg" role="group" aria-label="Practice mode">
+            <button type="button" data-mode="adaptive" class="active" aria-pressed="true">Adaptive</button>
+            <button type="button" data-mode="psc" aria-pressed="false">PSC Exam</button>
+            <button type="button" data-mode="custom" aria-pressed="false">Custom</button>
+          </div>
+          <p class="seg-note" id="modeNote">Adaptive practice weights words towards characters you are still learning.</p>
         </div>
-        <button class="switch" id="hintsToggle" type="button" role="switch"
-                aria-checked="true" aria-label="Show keyboard hints"><span></span></button>
-      </div>
-    </div>
 
-    <div class="field switch-field">
-      <div class="switch-row">
-        <div class="switch-copy">
-          <div class="switch-title">Show space dots</div>
-          <p class="seg-note">Words are joined with a subtle middle dot so boundaries stay crisp while typing.</p>
+        <div class="field">
+          <div class="field-label">Passage length</div>
+          <div class="segmented two" id="passageModeSeg" role="group" aria-label="Passage length">
+            <button type="button" data-passage="two-line" class="active" aria-pressed="true">2-Line Round</button>
+            <button type="button" data-passage="endless" aria-pressed="false">Endless</button>
+          </div>
+          <p class="seg-note">Adaptive practice finishes a two-line block, records its speed, accuracy and score, then loads the next block.</p>
         </div>
-        <button class="switch" id="spaceDotsToggle" type="button" role="switch"
-                aria-checked="true" aria-label="Show space dots"><span></span></button>
-      </div>
-    </div>
 
-    <div class="field switch-field">
-      <div class="switch-row">
-        <div class="switch-copy">
-          <div class="switch-title">Key colors</div>
-          <p class="seg-note">Tint keycaps by finger zone — sage, ochre, steel and plum — for at-a-glance homing.</p>
+        <div class="field">
+          <div class="field-label">Typing behavior</div>
+          <div class="segmented two" id="behaviorSeg" role="group" aria-label="Typing behavior">
+            <button type="button" data-behavior="flow" class="active" aria-pressed="true">Monkeytype — Flow</button>
+            <button type="button" data-behavior="stop-on-error" aria-pressed="false">Keybr — Stop on Error</button>
+          </div>
+          <p class="seg-note" id="behaviorNote">Flow advances on mistakes and Backspace edits them; Stop on Error holds the caret until the right key is pressed.</p>
         </div>
-        <button class="switch" id="keyColorsToggle" type="button" role="switch"
-                aria-checked="true" aria-label="Key colors"><span></span></button>
+
+        <div class="field" id="examDurationField" hidden>
+          <div class="field-label">Exam duration</div>
+          <div class="segmented three" id="examDurationSeg" role="group" aria-label="Exam duration">
+            <button type="button" data-minutes="1">1 min</button>
+            <button type="button" data-minutes="2">2 min</button>
+            <button type="button" data-minutes="5" class="active">5 min</button>
+          </div>
+          <p class="seg-note">The countdown starts on your first keystroke.</p>
+        </div>
+
+        <div class="field switch-field" id="strictPscField" hidden>
+          <div class="switch-row">
+            <div class="switch-copy">
+              <div class="switch-title">Lock submitted words (Strict PSC)</div>
+              <p class="seg-note">Prevents backspacing into already space-committed words, matching strict government exam software.</p>
+            </div>
+            <button class="switch" id="strictPscToggle" type="button" role="switch"
+                    aria-checked="false" aria-label="Lock submitted words (Strict PSC)"><span></span></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">Goals &amp; Pacing</div>
+
+        <div class="field" id="targetField">
+          <label class="field-label" for="targetWpm">
+            Target Speed
+            <span class="field-value"><span id="targetWpmValue">25</span> WPM</span>
+          </label>
+          <div class="range-wrap">
+            <input id="targetWpm" type="range" min="20" max="80" step="5" value="25"
+                   aria-label="Target Speed (WPM): target speed in words per minute">
+            <div class="range-ends"><span>20</span><span>80</span></div>
+          </div>
+          <p class="seg-note">Keys count as mastered once their EWMA speed reaches this target with low errors.</p>
+        </div>
+
+        <div class="field" id="dailyGoalField">
+          <label class="field-label" for="dailyGoalMinutes">
+            Daily goal
+            <span class="field-value"><span id="dailyGoalMinutesValue">15</span> min</span>
+          </label>
+          <div class="range-wrap">
+            <input id="dailyGoalMinutes" type="range" min="5" max="60" step="5" value="15"
+                   aria-label="Daily goal in minutes">
+            <div class="range-ends"><span>5 min</span><span>60 min</span></div>
+          </div>
+          <p class="seg-note">Active typing time per calendar day shown under the passage metadata.</p>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">Display</div>
+
+        <div class="field">
+          <label class="field-label" for="fontSize">
+            Font size
+            <span class="field-value"><span id="fontSizeValue">24</span>px</span>
+          </label>
+          <div class="range-wrap">
+            <input id="fontSize" type="range" min="18" max="36" step="1" value="24"
+                   aria-label="Passage font size in pixels">
+            <div class="range-ends"><span>18px</span><span>36px</span></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="keyboardSize">
+            Keyboard size
+            <span class="field-value"><span id="keyboardSizeValue">680</span>px</span>
+          </label>
+          <div class="range-wrap">
+            <input id="keyboardSize" type="range" min="420" max="960" step="20" value="680"
+                   aria-label="Keyboard width in pixels">
+            <div class="range-ends"><span>420px</span><span>960px</span></div>
+          </div>
+        </div>
+
+        <div class="field switch-field">
+          <div class="switch-row">
+            <div class="switch-copy">
+              <div class="switch-title">Show keyboard hints</div>
+              <p class="seg-note">Hide the on-screen keyboard and next-key ring for exam-hall conditions.</p>
+            </div>
+            <button class="switch" id="hintsToggle" type="button" role="switch"
+                    aria-checked="true" aria-label="Show keyboard hints"><span></span></button>
+          </div>
+        </div>
+
+        <div class="field switch-field">
+          <div class="switch-row">
+            <div class="switch-copy">
+              <div class="switch-title">Show space dots</div>
+              <p class="seg-note">Subtle middle dot between words so boundaries stay crisp.</p>
+            </div>
+            <button class="switch" id="spaceDotsToggle" type="button" role="switch"
+                    aria-checked="true" aria-label="Show space dots"><span></span></button>
+          </div>
+        </div>
+
+        <div class="field switch-field">
+          <div class="switch-row">
+            <div class="switch-copy">
+              <div class="switch-title">Key colors</div>
+              <p class="seg-note">Tint keycaps by finger zone for at-a-glance homing.</p>
+            </div>
+            <button class="switch" id="keyColorsToggle" type="button" role="switch"
+                    aria-checked="true" aria-label="Key colors"><span></span></button>
+          </div>
+        </div>
       </div>
     </div>
 

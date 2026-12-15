@@ -25,7 +25,10 @@
     'monokai', 'botanical', 'carbon', 'gruvbox-dark', 'catppuccin',
     'tokyo-night', 'paper-white', 'zen-garden', 'matcha-mist',
     'twilight-ink', 'sandstone-zen', 'obsidian', 'void-amber',
-    'abyssal-blue', 'midnight-rose'];
+    'abyssal-blue', 'midnight-rose', 'nord', 'bento', 'paper',
+    'stealth', 'rose-pine', 'solarized-light', '8008', 'miami-nights',
+    'retrocast', 'laser', 'peach-blossom', 'cyberpunk', 'mint',
+    'strawberry'];
   var LEGACY_THEMES = {
     classic: 'keybr-light',
     warm: 'warm-paper',
@@ -65,7 +68,21 @@
     'obsidian': { name: 'Obsidian', bg: '#111214', accent: '#56b6c2', ink: '#e2e4e9' },
     'void-amber': { name: 'Void Amber', bg: '#141316', accent: '#e5a93b', ink: '#dfd9d0' },
     'abyssal-blue': { name: 'Abyssal Blue', bg: '#121820', accent: '#4ea8de', ink: '#d6e0eb' },
-    'midnight-rose': { name: 'Midnight Rose', bg: '#171318', accent: '#d4728c', ink: '#e6dce2' }
+    'midnight-rose': { name: 'Midnight Rose', bg: '#171318', accent: '#d4728c', ink: '#e6dce2' },
+    'nord': { name: 'Nord', bg: '#2e3440', accent: '#88c0d0', ink: '#eceff4' },
+    'bento': { name: 'Bento', bg: '#2d394d', accent: '#ff7a90', ink: '#fffaf8' },
+    'paper': { name: 'Paper', bg: '#eeeeee', accent: '#444444', ink: '#323232' },
+    'stealth': { name: 'Stealth', bg: '#010203', accent: '#7c878e', ink: '#d2d7db' },
+    'rose-pine': { name: 'Rose Pine', bg: '#191724', accent: '#ebbcba', ink: '#e0def4' },
+    'solarized-light': { name: 'Solarized Light', bg: '#fdf6e3', accent: '#268bd2', ink: '#3c4f56' },
+    '8008': { name: '8008', bg: '#333a45', accent: '#f44c7f', ink: '#e9ecf0' },
+    'miami-nights': { name: 'Miami Nights', bg: '#18181a', accent: '#5ce1e6', ink: '#f0f0f5' },
+    'retrocast': { name: 'Retrocast', bg: '#07585e', accent: '#88dbdf', ink: '#f2f8f8' },
+    'laser': { name: 'Laser', bg: '#221b44', accent: '#00d9ff', ink: '#f0e4ff' },
+    'peach-blossom': { name: 'Peach Blossom', bg: '#292929', accent: '#f2a898', ink: '#f3ece8' },
+    'cyberpunk': { name: 'Cyberpunk', bg: '#1b1429', accent: '#f7e633', ink: '#f0ecff' },
+    'mint': { name: 'Mint', bg: '#0d1f1d', accent: '#5eead4', ink: '#e6f7f5' },
+    'strawberry': { name: 'Strawberry', bg: '#f6e8ec', accent: '#d63d6c', ink: '#3a2029' }
   };
 
   /* Canvas colour per theme, mirrored from styles.css. Feeds
@@ -94,7 +111,21 @@
     'obsidian': '#111214',
     'void-amber': '#141316',
     'abyssal-blue': '#121820',
-    'midnight-rose': '#171318'
+    'midnight-rose': '#171318',
+    'nord': '#2e3440',
+    'bento': '#2d394d',
+    'paper': '#eeeeee',
+    'stealth': '#010203',
+    'rose-pine': '#191724',
+    'solarized-light': '#fdf6e3',
+    '8008': '#333a45',
+    'miami-nights': '#18181a',
+    'retrocast': '#07585e',
+    'laser': '#221b44',
+    'peach-blossom': '#292929',
+    'cyberpunk': '#1b1429',
+    'mint': '#0d1f1d',
+    'strawberry': '#f6e8ec'
   };
 
   function syncThemeColor(theme) {
@@ -125,7 +156,7 @@
    'roundToast', 'roundWpm', 'roundAcc', 'roundScore', 'roundConsistency', 'roundFocus',
    'speedStat', 'accStat', 'scoreStat',
    'themeBtn', 'themeModal', 'themeSearch', 'themeList',
-   'themeTriggerPill',
+   'themeTriggerName', 'themeTriggerPill',
    'examBar', 'examClock', 'examStatus', 'examPresets', 'examStrictBtn', 'examResultBtn',
    'examDurationField', 'examDurationSeg', 'strictPscField', 'strictPscToggle', 'hintsBtn', 'hintsToggle',
    'spaceDotsToggle', 'keyColorsToggle',
@@ -600,9 +631,9 @@
     });
   })();
 
-  /* English keys in the order a beginner unlocks them on keybr: home-row
-     vowels and the most useful consonants first, rare keys last. */
-  var ENGLISH_CHAR_LIST = 'e n i t r l s a o u d h m g c p f y w b v k x j q z'.split(' ');
+  /* English keys in Keybr's exact frequency progression order: core vowels
+     and consonants unlock first, rare keys (w f z v x q j) last. */
+  var ENGLISH_CHAR_LIST = 'e n i a r l t o s u d y c g h p m k b w f z v x q j'.split(' ');
 
   function currentCharList() {
     return isEnglish() ? ENGLISH_CHAR_LIST : NEPALI_CHAR_LIST;
@@ -690,22 +721,17 @@
     return { cls: 'learn', value: c };
   }
 
-  /* ---- progression unlocking ---------------------------------------------
-     Keys unlock in list order (frequency order for Nepali, the beginner
-     order for English). A starter set is unlocked immediately and any key
-     already practised under an older build stays unlocked; the next key in
-     sequence is only added once every currently unlocked key is mastered. */
-  var INITIAL_UNLOCKED = { english: 10, nepali: 8 };
+  /* ---- progression unlocking (Keybr-style) -------------------------------
+     Keys unlock strictly in list order (frequency order for Nepali, Keybr's
+     letter order for English). A starter set is unlocked immediately; the next
+     locked key only unlocks once every currently unlocked key reaches mastery,
+     so PSC Exam or Custom text hits never break adaptive progression. */
+  var INITIAL_UNLOCKED = { english: 8, nepali: 8 };
 
   function unlockedCount() {
     var list = currentCharList();
-    var map = activeProgress();
     var seed = isEnglish() ? INITIAL_UNLOCKED.english : INITIAL_UNLOCKED.nepali;
     var count = Math.min(list.length, seed);
-    list.forEach(function (ch, i) {
-      var st = map[ch];
-      if (st && charHits(st) > 0) count = Math.max(count, i + 1);
-    });
     while (count < list.length) {
       var allMastered = true;
       for (var i = 0; i < count; i++) {
@@ -717,10 +743,29 @@
     return count;
   }
 
+  /* Continuous Keybr confidence ramp: 0% terracotta-red -> 50% olive -> 100% emerald. */
+  function keybrTileColor(c) {
+    var t = Math.max(0, Math.min(1, Number(c) || 0));
+    var h = Math.round(8 + t * 126);
+    var s = Math.round(42 - Math.sin(t * Math.PI) * 6);
+    var l = Math.round(42 - t * 6);
+    return 'hsl(' + h + ', ' + s + '%, ' + l + '%)';
+  }
+
+  var adaptiveCache = null;
+  var adaptiveCacheKey = '';
+
+  function invalidateAdaptive() {
+    adaptiveCache = null;
+    adaptiveCacheKey = '';
+  }
+
   /* Snapshot of the adaptive state for one round of word picking: which keys
      are unlocked, the newest unlocked key, the weakest unlocked key (the
      "current key" to drill), and per-key confidence for the whole strip. */
   function adaptiveContext() {
+    var key = state.settings.layout + ':' + currentTargetWpm();
+    if (adaptiveCache && adaptiveCacheKey === key) return adaptiveCache;
     var list = currentCharList();
     var count = unlockedCount();
     var unlocked = {};
@@ -737,11 +782,13 @@
       /* Ties go to the newest key: scan in order and replace on <=. */
       if (conf[ch] <= weakestConf) { weakestConf = conf[ch]; weakest = ch; }
     }
-    return {
+    adaptiveCache = {
       list: list, count: count, unlocked: unlocked, conf: conf,
       newest: count ? list[count - 1] : null,
       weakest: weakest
     };
+    adaptiveCacheKey = key;
+    return adaptiveCache;
   }
 
   function bigramConfidence(entry) {
@@ -789,6 +836,8 @@
     var chars = Array.from(NT.normalize(word));
     var map = activeProgress();
     var bigrams = activeBigrams();
+    var hasWeakest = false;
+    var lockedChars = 0;
     chars.forEach(function (ch) {
       if (seen[ch]) return;
       seen[ch] = true;
@@ -797,19 +846,23 @@
       if (!practiseChar(key)) return;
       var c = ctx.conf[key] != null ? ctx.conf[key] : confidence(key);
       var weakness = 1 - Math.min(1, Math.max(0, c));
-      if (key === ctx.newest || key === ctx.weakest) {
-        /* The current (newest/weakest unlocked) key drives the drill. */
-        weight += 6 + weakness * 4;
+      if (key === ctx.weakest) {
+        hasWeakest = true;
+        weight += 8 + weakness * 6;
+      } else if (key === ctx.newest) {
+        weight += 5 + weakness * 4;
       } else if (ctx.unlocked[key]) {
         weight += weakness * weakness * 4;
         if (!map[key] || charHits(map[key]) === 0) weight += 2;
         else if (c < 0.45) weight += 2;              /* struggling/demoted */
       } else {
-        /* Not unlocked yet: gentle exposure only, so the passage stays
-           mostly inside keys the learner has actually been taught. */
-        weight += 0.35;
+        lockedChars++;
       }
     });
+    /* Keybr-style bottleneck concentration: heavily favour words containing
+       the single weakest unlocked key so speed climbs rapidly on it. */
+    if (hasWeakest) weight *= 4.5;
+    if (lockedChars > 0) weight *= Math.pow(0.15, lockedChars);
     /* Slow tracked transitions (t->h, क->्, ्->ष, ...) pull their words in. */
     for (var i = 1; i < chars.length; i++) {
       var prev = chars[i - 1], curr = chars[i];
@@ -825,25 +878,54 @@
     return weight;
   }
 
+  function lockedCharCount(word, unlocked) {
+    var chars = Array.from(NT.normalize(word));
+    var n = 0;
+    for (var i = 0; i < chars.length; i++) {
+      var ch = chars[i];
+      if (!practiseChar(ch)) continue;
+      var key = isEnglish() ? ch.toLowerCase() : ch;
+      if (practiseChar(key) && !unlocked[key]) n++;
+    }
+    return n;
+  }
+
   function pickWord(avoid) {
     var words = activeWords();
     if (!words.length) return '';
     var ctx = adaptiveContext();
+    var pool = words;
+
+    /* Keybr strict unlocked-only filtering in All Adaptive mode: keep the
+       passage strictly inside unlocked letters whenever enough words exist. */
+    if (state.settings.mode === 'adaptive' &&
+        (isEnglish() || currentDrillPreset() === 'all')) {
+      var strictPool = [];
+      var nearPool = [];
+      for (var k = 0; k < words.length; k++) {
+        var lc = lockedCharCount(words[k], ctx.unlocked);
+        if (lc === 0) strictPool.push(words[k]);
+        else if (lc === 1) nearPool.push(words[k]);
+      }
+      if (strictPool.length >= 12) pool = strictPool;
+      else if (strictPool.length + nearPool.length >= 12) pool = strictPool.concat(nearPool);
+    }
+
     var total = 0, i, w;
-    var weights = new Array(words.length);
-    for (i = 0; i < words.length; i++) {
-      w = words[i];
+    var weights = new Array(pool.length);
+    for (i = 0; i < pool.length; i++) {
+      w = pool[i];
       weights[i] = (w === avoid) ? 0 : wordWeight(w, ctx);
       total += weights[i];
     }
-    if (total <= 0) return words[(Math.random() * words.length) | 0];
+    if (total <= 0) return pool[(Math.random() * pool.length) | 0];
 
     var r = Math.random() * total;
-    for (i = 0; i < words.length; i++) {
+    for (i = 0; i < pool.length; i++) {
       r -= weights[i];
-      if (r <= 0) return words[i];
+      if (r <= 0) return pool[i];
     }
-    return words[words.length - 1];
+    return pool[pool.length - 1];
   }
 
   /* ------------------------------------------------------------- measuring */
@@ -856,6 +938,23 @@
   var measureCtx = null;
   var measureNode = null;
   var measureCache = {};
+  var measureFontSynced = false;
+
+  function syncMeasureFont() {
+    if (!measureNode) {
+      measureNode = document.createElement('span');
+      measureNode.style.cssText = 'position:absolute;left:-9999px;top:0;' +
+        'white-space:pre;visibility:hidden;pointer-events:none;';
+      document.body.appendChild(measureNode);
+    }
+    var cs = window.getComputedStyle(el.textWindow);
+    measureNode.style.fontStyle = cs.fontStyle;
+    measureNode.style.fontWeight = cs.fontWeight;
+    measureNode.style.fontSize = cs.fontSize;
+    measureNode.style.fontFamily = cs.fontFamily;
+    measureNode.style.letterSpacing = cs.letterSpacing;
+    measureFontSynced = true;
+  }
 
   function measure(text) {
     if (!text) return 0;
@@ -863,18 +962,7 @@
 
     var width = 0;
     try {
-      if (!measureNode) {
-        measureNode = document.createElement('span');
-        measureNode.style.cssText = 'position:absolute;left:-9999px;top:0;' +
-          'white-space:pre;visibility:hidden;pointer-events:none;';
-        document.body.appendChild(measureNode);
-      }
-      var cs = window.getComputedStyle(el.textWindow);
-      measureNode.style.fontStyle = cs.fontStyle;
-      measureNode.style.fontWeight = cs.fontWeight;
-      measureNode.style.fontSize = cs.fontSize;
-      measureNode.style.fontFamily = cs.fontFamily;
-      measureNode.style.letterSpacing = cs.letterSpacing;
+      if (!measureNode || !measureFontSynced) syncMeasureFont();
       measureNode.textContent = text;
       width = measureNode.getBoundingClientRect().width;
     } catch (e) { width = 0; }
@@ -903,6 +991,7 @@
 
   function clearMeasureCache() {
     measureCache = {};
+    measureFontSynced = false;
   }
 
   function lineBudget() {
@@ -1220,27 +1309,69 @@
 
   /* ------------------------------------------------------------- rendering */
 
+  var renderedLinesRef = null;
+
+  function clusterClassName(cl, isCurrent) {
+    var cls = 'g';
+    if (cl.text === ' ') cls += ' space';
+    if (cl.done) cls += ' done';
+    if (cl.done && cl.hadError && !cl.error && !cl.skipped) {
+      cls += ' had-error corrected-err';
+    }
+    if (cl.error) cls += ' error err';
+    else if (cl.skipped) cls += ' skipped';
+    if (cl.flashError && !cl.done) cls += ' flash-error err';
+    if (isCurrent) cls += ' current';
+    return cls;
+  }
+
   function renderLines() {
     var active = session.activeLine || 0;
+    var lines = session.lines;
+    el.textWindow.classList.toggle('round-mode', !!(session && session.finiteRound));
+
+    /* Fast incremental path: when the same line arrays are already mounted,
+       only patch changed className strings instead of rebuilding the DOM. */
+    var canPatch = renderedLinesRef && renderedLinesRef.length === lines.length;
+    if (canPatch) {
+      for (var pi = 0; pi < lines.length; pi++) {
+        if (renderedLinesRef[pi] !== lines[pi] || !lines[pi]._row ||
+            lines[pi]._row.parentNode !== el.textWindow) {
+          canPatch = false;
+          break;
+        }
+      }
+    }
+
+    if (canPatch) {
+      for (var li = 0; li < lines.length; li++) {
+        var line = lines[li];
+        var rowCls = 'line ' + (li < active ? 'prev' : li === active ? 'current' : 'next');
+        if (line._row.className !== rowCls) line._row.className = rowCls;
+        for (var ci = 0; ci < line.length; ci++) {
+          var cl = line[ci];
+          if (!cl._el) { canPatch = false; break; }
+          var spanCls = clusterClassName(cl, li === active && ci === session.clusterIndex);
+          if (cl._el.className !== spanCls) cl._el.className = spanCls;
+        }
+        if (!canPatch) break;
+      }
+      if (canPatch) {
+        updateCurrentKey();
+        return;
+      }
+    }
+
     var frag = document.createDocumentFragment();
-    session.lines.forEach(function (line, li) {
+    lines.forEach(function (line, li) {
       var row = document.createElement('div');
       row.className = 'line ' + (li < active ? 'prev' : li === active ? 'current' : 'next');
+      line._row = row;
       line.forEach(function (cl, ci) {
         var span = document.createElement('span');
-        span.className = 'g';
-        if (cl.text === ' ') span.classList.add('space');
-        if (cl.done) span.classList.add('done');
-        /* Keybr stop-on-error: a cluster that was mistyped and then corrected
-           keeps a persistent quiet-red mark in the completed line. */
-        if (cl.done && cl.hadError && !cl.error && !cl.skipped) {
-          span.classList.add('had-error', 'corrected-err');
-        }
-        if (cl.error) span.classList.add('error', 'err');
-        else if (cl.skipped) span.classList.add('skipped');
-        if (cl.flashError && !cl.done) span.classList.add('flash-error', 'err');
-        if (li === active && ci === session.clusterIndex) span.classList.add('current');
+        span.className = clusterClassName(cl, li === active && ci === session.clusterIndex);
         span.textContent = cl.text;
+        cl._el = span;
         row.appendChild(span);
       });
       frag.appendChild(row);
@@ -1248,10 +1379,10 @@
     /* The activation overlay lives inside the passage window, so it has to
        survive every re-render of the lines. */
     var overlay = el.activateOverlay;
-    el.textWindow.classList.toggle('round-mode', !!(session && session.finiteRound));
     el.textWindow.textContent = '';
     el.textWindow.appendChild(frag);
     if (overlay) el.textWindow.appendChild(overlay);
+    renderedLinesRef = lines.slice();
     updateCurrentKey();
   }
 
@@ -1348,9 +1479,17 @@
      in the All-keys strip and the ringed key on the keyboard. */
   function updateCurrentKey() {
     if (!el.currentKeyTile) return;
+    var ctx = adaptiveContext();
+    var progCh = ctx.weakest || '';
+    var st = progCh ? activeProgress()[progCh] : null;
+    var c = progCh ? confidenceFor(st) : 0;
+    var hits = charHits(st);
     var cl = currentCluster();
     var glyph = '';
-    if (cl) {
+    if (state.settings.mode === 'adaptive' && progCh) {
+      glyph = isEnglish() ? progCh.toUpperCase() : progCh;
+      el.currentKeyTile.title = glyph + ' · ' + Math.round(c * 100) + '% of ' + currentTargetWpm() + ' wpm';
+    } else if (cl) {
       glyph = cl.text === ' ' ? '·' : activeChar();
       el.currentKeyTile.title = cl.text;
     } else {
@@ -1358,21 +1497,24 @@
     }
     el.currentKeyTile.textContent = glyph || '·';
     el.currentKeyTile.classList.toggle('empty', !glyph);
+    if (state.settings.mode === 'adaptive' && progCh && hits > 0) {
+      el.currentKeyTile.style.background = keybrTileColor(c);
+      el.currentKeyTile.style.color = '#f2f7f3';
+    } else {
+      el.currentKeyTile.style.background = '';
+      el.currentKeyTile.style.color = '';
+    }
 
     if (el.currentHint) {
       var hint = 'Ready';
       if (isExam()) hint = 'PSC exam';
       else if (isCustom()) hint = 'Custom';
-      else if (session && session.started) hint = layoutName();
+      else if (progCh) hint = hits > 0 ? Math.round(Math.min(100, c * 100)) + '%' : 'New key';
       el.currentHint.textContent = hint;
     }
 
     /* Progress towards mastery for the weakest unlocked (current) key. */
     if (el.currentProgressFill) {
-      var ctx = adaptiveContext();
-      var progCh = ctx.weakest || '';
-      var st = progCh ? activeProgress()[progCh] : null;
-      var c = progCh ? confidenceFor(st) : 0;
       var lvl = progCh ? charLevel(progCh).cls : 'locked';
       el.currentProgressFill.style.width = String(Math.round(
         Math.max(0, Math.min(1, c)) * 100)) + '%';
@@ -1423,6 +1565,7 @@
   }
 
   function recordChars(cluster, ok, delta) {
+    invalidateAdaptive();
     var step = delta === -1 ? -1 : 1;
     var seen = {};
     /* Per-key speed sample: the time since the previous recorded cluster in
@@ -2314,22 +2457,43 @@
 
   function refreshStrip() {
     var active = activeChar();
-    currentCharList().forEach(function (ch) {
+    if (isEnglish() && active) active = active.toLowerCase();
+    var ctx = adaptiveContext();
+    var list = currentCharList();
+    var targetWpm = currentTargetWpm();
+    list.forEach(function (ch, idx) {
       var ref = stripCells[ch];
       if (!ref) return;
-      var lvl = charLevel(ch);
-      var current = !!active && ch === active;
-      ref.cell.className = 'char ' + lvl.cls + (current ? ' current' : '');
+      var isLocked = idx >= ctx.count;
       var st = activeProgress()[ch];
       var n = st ? (Number(st.h) || 0) + (Number(st.m) || 0) : 0;
+      var conf = confidence(ch);
+      var confPct = Math.round(Math.min(100, conf * 100));
+      var lvl = charLevel(ch);
+      var current = !!active && ch === active;
+      var isTarget = !isLocked && ch === ctx.weakest && state.settings.mode === 'adaptive';
+
+      if (isLocked) {
+        ref.cell.className = 'char locked-key' + (current ? ' current' : '');
+        ref.cell.style.removeProperty('--tile-conf-bg');
+        ref.cell.title = ch + ' · locked — master current keys to unlock';
+        return;
+      }
+
+      var hasConf = n > 0;
+      ref.cell.className = 'char ' + (hasConf ? 'has-conf ' : '') + lvl.cls +
+        (isTarget ? ' target' : '') + (current ? ' current' : '');
+      if (hasConf) {
+        ref.cell.style.setProperty('--tile-conf-bg', keybrTileColor(conf));
+      } else {
+        ref.cell.style.removeProperty('--tile-conf-bg');
+      }
       var accPct = n ? Math.round(((Number(st.h) || 0) / n) * 100) : 0;
-      var confPct = Math.round(confidence(ch) * 100);
-      /* Exact EWMA speed for this key (0 until it has been hit). */
       var keyWpm = Math.min(999, Math.max(0, Math.round(keyWpmFor(st))));
-      ref.cell.title = ch + ' · ' + keyWpm + ' wpm · ' + accPct + '% accuracy · ' +
-        confPct + '% confidence · ' +
-        (n ? (Number(st.h) || 0) + ' ✓ ' + (Number(st.m) || 0) + ' ✕' : 'not learned') +
-        (current ? ' · current key' : '');
+      ref.cell.title = ch + ' · ' + keyWpm + ' wpm (' + confPct + '% of ' + targetWpm +
+        ' wpm) · ' + accPct + '% accuracy · ' +
+        (n ? (Number(st.h) || 0) + ' ✓ ' + (Number(st.m) || 0) + ' ✕' : 'unlocked, not typed yet') +
+        (isTarget ? ' · focus target' : '');
     });
   }
 
@@ -3301,13 +3465,12 @@
     updateMetrics();
   }
 
-  /* English QWERTY: every letter is one physical key. The corpus is
-     lowercase, so Shift (and Caps Lock) still type the same target - the
-     keycap mapping stays 1:1 and learners are not punished for case. */
+  /* English QWERTY: strict 1:1 physical mapping. Matches exact case in PSC
+     Exam and Custom modes (so Shift+T types 'T'); in lowercase-only Adaptive
+     practice, accidental Caps Lock / Shift on a lowercase target is forgiven. */
   function typeEnglish(keyId, code) {
     var out = NT.ENGLISH_OUTPUT[keyId];
     if (out == null) return;
-    if (/^[A-Z]$/.test(out)) out = out.toLowerCase();
     flashKey(code);
 
     var cl = currentCluster();
@@ -3319,6 +3482,10 @@
       return;
     }
     var remaining = cl.text.slice(cl.consumed);
+    if (state.settings.mode === 'adaptive' && /^[A-Z]$/.test(out) &&
+        remaining.charAt(0) === out.toLowerCase()) {
+      out = out.toLowerCase();
+    }
 
     if (out && remaining.indexOf(out) === 0) {
       countKey(true, cl);
@@ -3339,9 +3506,10 @@
     if (isCustom() && custom.finished) return;
 
     if (isEnglish()) {
-      /* English commits are plain Latin: fold case to the lowercase corpus. */
-      text = text.toLowerCase();
-      if (!/[a-z ]/.test(text)) return;
+      /* Preserve case, digits and punctuation in PSC Exam / Custom; fold case
+         only for the lowercase-only Adaptive English corpus. */
+      if (state.settings.mode === 'adaptive') text = text.toLowerCase();
+      if (!/[\x20-\x7E]/.test(text)) return;
     } else if (!NT.isDevanagariText(text) && text.trim()) {
       /* Only committed Devanagari advances the lesson; a stray latin commit
          is ignored in both Nepali layouts. */
@@ -3495,7 +3663,8 @@
     }
 
     var caps = syncCapsLockFromEvent(e);
-    var shift = caps ? !e.shiftKey : e.shiftKey;
+    var isLetterKey = /^Key[A-Z]$/.test(e.code);
+    var shift = (isLetterKey && caps) ? !e.shiftKey : e.shiftKey;
     var info = NT.getKeyInfo(e.code, shift);
     if (!info) return;
 
@@ -3552,6 +3721,7 @@
 
   function resetProgress() {
     if (!window.confirm('Reset all progress? Learned characters, English and Nepali practice, and best scores will be cleared.')) return;
+    invalidateAdaptive();
     state.progress = {
       romanized: { bigrams: {} },
       traditional: { bigrams: {} },
@@ -4129,7 +4299,10 @@
 
   function updateThemeTrigger(id) {
     var meta = THEME_META[id] || THEME_META['keybr-dark'];
-    if (el.themeTriggerName) el.themeTriggerName.textContent = meta.name;
+    if (el.themeTriggerName) {
+      el.themeTriggerName.textContent = meta.name;
+      el.themeTriggerName.title = meta.name;
+    }
     if (el.themeTriggerPill) {
       el.themeTriggerPill.style.setProperty('--pill-bg', meta.bg);
       el.themeTriggerPill.style.setProperty('--pill-accent', meta.accent);
@@ -4141,9 +4314,24 @@
     }
   }
 
+  var themeFadeTimer = 0, previewTimer = 0;
+  function markThemeFading() {
+    var root = document.documentElement;
+    root.classList.add('theme-fading');
+    clearTimeout(themeFadeTimer);
+    themeFadeTimer = setTimeout(function () {
+      root.classList.remove('theme-fading');
+    }, 620);
+  }
+  function schedulePreview(id) {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(function () { paintTheme(id); }, 90);
+  }
+
   /* Paint a theme without touching the saved settings (live preview). */
   function paintTheme(id) {
     var t = normalizeTheme(id);
+    if (document.documentElement.getAttribute('data-theme') !== t) markThemeFading();
     document.documentElement.setAttribute('data-theme', t);
     syncThemeColor(t);
     updateThemeTrigger(t);
@@ -4269,7 +4457,7 @@
           li.setAttribute('aria-selected', on ? 'true' : 'false');
         });
     }
-    paintTheme(items[index]);
+    schedulePreview(items[index]);
   }
 
   function previewThemeFromEvent(e) {
@@ -4299,6 +4487,7 @@
 
   /* commit = true keeps the previewed theme, false restores the saved one. */
   function closeThemePicker(commit) {
+    clearTimeout(previewTimer);
     if (!themePicker.open) return;
     themePicker.open = false;
     if (el.themeModal) el.themeModal.hidden = true;
@@ -4314,10 +4503,11 @@
     var n = items.length;
     themePicker.index = ((themePicker.index + step) % n + n) % n;
     renderThemeList();
-    paintTheme(items[themePicker.index]);      /* live preview */
+    schedulePreview(items[themePicker.index]);      /* live preview */
   }
 
   function commitThemeSelection() {
+    clearTimeout(previewTimer);
     var items = filteredThemes();
     if (!items.length) return;
     var id = items[themePicker.index];
@@ -4766,6 +4956,8 @@
     if (state.settings.layout === layout) return;
 
     state.settings.layout = layout;
+    invalidateAdaptive();
+    clearMeasureCache();
     shiftHeld = false;
 
     /* Until the user moves the slider themselves, the target follows the
@@ -5092,6 +5284,7 @@
 
   if (el.themeList) {
     el.themeList.addEventListener('click', function (e) {
+      clearTimeout(previewTimer);
       var item = e.target.closest('.theme-item');
       if (!item) return;
       var id = item.dataset.theme;
