@@ -350,7 +350,25 @@
     'द्विगुण', 'द्विभाषिक', 'सम्बद्ध', 'विरुद्ध', 'बुद्धि',
     'श्रावण', 'आश्रित', 'आश्रय', 'पात्र', 'नेत्र',
     'राष्ट्र', 'राष्ट्रीय', 'केन्द्रीय', 'मूल्यवान', 'बलिदान',
-    'विद्रोह'
+    'विद्रोह',
+
+    /* PSC numerals, amounts and dates — shared across both Nepali layouts */
+    '१५', '२०', '३०', '३५', '४०',
+    '४५', '६०', '७५', '७७', '८०',
+    '९०', '२००', '२५०', '३००', '२०००',
+    '५०००', '१००००', 'रु १००', 'रु २५०', 'रु ५००',
+    'रु १०००', 'रु ५० हजार', 'रु १० लाख', '२५ प्रतिशत', '९० प्रतिशत',
+    '१५ दिन', '३० दिन', '३५ दिन', '७७ जिल्ला', '७५३ तह',
+    '२०८२ साल', 'मिति २०८२', 'पुस १५', 'माघ १०', 'भदौ १५',
+    'मंसिर १५', 'फागुन २०', 'असार मसान्त'
+  ];
+
+  /* Slash-formatted Nepali dates for the Numerals & Dates drill preset on
+     Nepali Romanized (where Shift+/ produces '/'). */
+  var ROMANIZED_DATE_WORDS = [
+    '२०८१/१२/३०', '२०८२/०१/०१', '२०८२/०३/३१', '२०८२/०४/१५', '२०८२/०५/२५',
+    '२०८२/०७/२०', '२०८२/०८/१०', '२०८२/०९/१५', '२०८२/०९/३०', '२०८२/१०/१५',
+    '२०८२/११/२०', '२०८२/१२/१५', '२०८३/०१/०५', '२०८३/०३/३०', '२०८३/०४/०१'
   ];
 
   /* Deduplicate while preserving order. */
@@ -440,5 +458,6 @@
 
   root.NT = root.NT || {};
   root.NT.WORDS = WORDS;
+  root.NT.ROMANIZED_DATE_WORDS = ROMANIZED_DATE_WORDS;
   root.NT.ENGLISH_WORDS = ENGLISH_WORDS;
 })(typeof window !== 'undefined' ? window : globalThis);

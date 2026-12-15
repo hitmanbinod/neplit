@@ -4,8 +4,9 @@
    network with cache: 'no-store', so the browser's HTTP disk cache can
    never hand back an older index.html / styles.css / js file. Fresh 200
    responses refresh the neplit-v1 cache; the cache is only consulted when
-   the network truly fails (server stopped, device offline). No local font
-   files ship with the app, so fonts resolve from the operating system.
+   the network truly fails (server stopped, device offline). Bundled
+   Noto Sans Devanagari woff2 fonts are precached alongside the app shell
+   so Devanagari conjunct metrics stay consistent completely offline.
    ========================================================================== */
 'use strict';
 
@@ -22,7 +23,10 @@ var PRECACHE = [
   './js/app.js',
   './assets/icon.svg',
   './assets/icon-192.png',
-  './assets/icon-512.png'
+  './assets/icon-512.png',
+  './assets/fonts/NotoSansDevanagari-Regular.woff2',
+  './assets/fonts/NotoSansDevanagari-Medium.woff2',
+  './assets/fonts/NotoSansDevanagari-SemiBold.woff2'
 ];
 
 self.addEventListener('install', function (event) {

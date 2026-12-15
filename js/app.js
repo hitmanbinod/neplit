@@ -115,7 +115,9 @@
    'dailyGoalFill', 'dailyGoalText', 'dailyGoalMinutes', 'dailyGoalMinutesValue',
    'insightsBtn', 'insightsModal', 'insightsClose', 'insightsCards', 'insightsPsc',
    'insightsChart', 'insightsChartNote', 'insightsKeys', 'insightsLayout',
-   'insightsPracticeBtn', 'insightsExportBtn', 'insightsClearBtn', 'insightsNote',
+   'insightsPracticeBtn', 'insightsConjunctsBtn', 'insightsNumeralsBtn',
+   'insightsExportBtn', 'insightsClearBtn', 'insightsNote',
+   'drillRow', 'drillFilterGroup',
    'wpmValue', 'accValue', 'consistencyValue', 'consistencyStat', 'scoreValue',
    'scoreLabel', 'scoreUnit',
    'modeSwitch', 'settingsModeSeg', 'modeNote', 'targetField',
@@ -124,11 +126,12 @@
    'speedStat', 'accStat', 'scoreStat',
    'themeBtn', 'themeModal', 'themeSearch', 'themeList',
    'themeTriggerPill',
-   'examBar', 'examClock', 'examStatus', 'examPresets', 'examResultBtn',
-   'examDurationField', 'examDurationSeg', 'hintsBtn', 'hintsToggle',
+   'examBar', 'examClock', 'examStatus', 'examPresets', 'examStrictBtn', 'examResultBtn',
+   'examDurationField', 'examDurationSeg', 'strictPscField', 'strictPscToggle', 'hintsBtn', 'hintsToggle',
    'spaceDotsToggle', 'keyColorsToggle',
    'examModal', 'examClose', 'examRetry', 'examAdaptive', 'examNet', 'examBadge',
-   'examGross', 'examAcc', 'examWords', 'examWrong', 'examKeys', 'examTime',
+   'examGross', 'examAcc', 'examPenalty', 'examMargin', 'examBackspaces',
+   'examWords', 'examWrong', 'examKeys', 'examTime',
    'examBest', 'examMeta',
    'customBar', 'customStatus', 'customPasteBtn', 'customModal', 'customClose',
    'customTextarea', 'customNote', 'customLoopToggle', 'customStart',
@@ -188,7 +191,7 @@
         fontSize: defaultFontSize(),
         customText: '', customLoop: false, keyboardWidth: 680, keyboardPos: null,
         passagePos: null, showSpaceDots: true, keyColors: true,
-        dailyGoalMinutes: 15
+        dailyGoalMinutes: 15, strictPsc: false, drillPreset: 'all'
       },
       /* Unlocked key progress is kept per layout, so English practice can
          never overwrite the Devanagari confidence tiles (or vice versa).
@@ -403,6 +406,14 @@
         if (typeof saved.settings.keyColors === 'boolean') {
           s.settings.keyColors = saved.settings.keyColors;
         }
+        if (typeof saved.settings.strictPsc === 'boolean') {
+          s.settings.strictPsc = saved.settings.strictPsc;
+        }
+        if (saved.settings.drillPreset === 'all' ||
+            saved.settings.drillPreset === 'conjuncts' ||
+            saved.settings.drillPreset === 'numerals') {
+          s.settings.drillPreset = saved.settings.drillPreset;
+        }
       }
 
       /* Per-layout progress. Older profiles kept one shared `chars` map; it is
@@ -500,6 +511,7 @@
   var exam = { started: false, ended: false, startTime: 0, deadline: 0, result: null };
   var examSource = null;
   var PSC_FALLBACK = ['नेपाल सरकारले बजेट विनियोजन गरेको छ।'];
+  var ENGLISH_PSC_FALLBACK = ['The Public Service Commission conducts practical typing examinations.'];
 
   /* Custom passage runtime: sanitized words stream into the normal line
      builder, `index` walks them, and `final` marks the passage's last
@@ -740,8 +752,34 @@
 
   /* ------------------------------------------------------------ word picker */
 
+  var CONJUNCT_WORDS = NT.WORDS.filter(function (w) {
+    return w.indexOf('\u094d') !== -1;
+  });
+
+  var NUMERAL_WORDS = NT.WORDS.filter(function (w) {
+    return /[०-९]/.test(w) || w === 'रु' || w.indexOf('रु ') === 0 ||
+      w.indexOf('मिति') === 0 || w === 'असार मसान्त';
+  });
+
+  function currentDrillPreset() {
+    var p = state && state.settings && state.settings.drillPreset;
+    return (p === 'conjuncts' || p === 'numerals') ? p : 'all';
+  }
+
   function activeWords() {
-    return isEnglish() ? (NT.ENGLISH_WORDS || []) : NT.WORDS;
+    if (isEnglish()) return NT.ENGLISH_WORDS || [];
+    if (state.settings.mode === 'adaptive') {
+      var preset = currentDrillPreset();
+      if (preset === 'conjuncts' && CONJUNCT_WORDS.length) return CONJUNCT_WORDS;
+      if (preset === 'numerals' && NUMERAL_WORDS.length) {
+        if (state.settings.layout === 'romanized' &&
+            Array.isArray(NT.ROMANIZED_DATE_WORDS) && NT.ROMANIZED_DATE_WORDS.length) {
+          return NUMERAL_WORDS.concat(NT.ROMANIZED_DATE_WORDS);
+        }
+        return NUMERAL_WORDS;
+      }
+    }
+    return NT.WORDS;
   }
 
   function wordWeight(word, ctx) {
@@ -914,10 +952,22 @@
     return copy;
   }
 
-  function freshExamSource() {
+  function examPool() {
+    if (isEnglish()) {
+      return (NT.ENGLISH_PSC_PASSAGES && NT.ENGLISH_PSC_PASSAGES.length)
+        ? shuffled(NT.ENGLISH_PSC_PASSAGES)
+        : ENGLISH_PSC_FALLBACK.slice();
+    }
+    var passages = (NT.PSC_PASSAGES && NT.PSC_PASSAGES.length)
+      ? shuffled(NT.PSC_PASSAGES) : [];
     var sentences = (NT.PSC_SENTENCES && NT.PSC_SENTENCES.length)
-      ? NT.PSC_SENTENCES : PSC_FALLBACK;
-    examSource = { pool: shuffled(sentences), words: [] };
+      ? shuffled(NT.PSC_SENTENCES) : [];
+    var pool = passages.concat(sentences);
+    return pool.length ? pool : PSC_FALLBACK.slice();
+  }
+
+  function freshExamSource() {
+    examSource = { pool: examPool(), words: [] };
     return examSource;
   }
 
@@ -926,9 +976,7 @@
     var guard = 0;
     while (!examSource.words.length && guard++ < 20) {
       if (!examSource.pool.length) {
-        var sentences = (NT.PSC_SENTENCES && NT.PSC_SENTENCES.length)
-          ? NT.PSC_SENTENCES : PSC_FALLBACK;
-        examSource.pool = shuffled(sentences);
+        examSource.pool = examPool();
       }
       var sentence = examSource.pool.shift();
       examSource.words = String(sentence).split(/\s+/).filter(Boolean);
@@ -953,7 +1001,7 @@
       words.push(word);
       width += add;
     }
-    if (!words.length) words.push(nextExamWord() || 'नेपाल');
+    if (!words.length) words.push(nextExamWord() || (isEnglish() ? 'office' : 'नेपाल'));
     return clustersFromWords(words);
   }
 
@@ -1673,6 +1721,7 @@
 
     /* A flashed mistake on an untouched cluster is simply taken back. */
     if (cl && cl.flashError && !(cl.consumed > 0)) {
+      session.backspaces = (session.backspaces || 0) + 1;
       resetClusterAttempt(cl);
       renderLines();
       updateHints();
@@ -1684,6 +1733,7 @@
 
     /* Inside a partially typed cluster, remove its last keystroke step. */
     if (cl && cl.steps && cl.steps.length) {
+      session.backspaces = (session.backspaces || 0) + 1;
       var len = cl.steps.pop();
       cl.consumed = Math.max(0, cl.consumed - len);
       decrementKeys(1, 0);
@@ -1697,6 +1747,7 @@
       return;
     }
     if (cl && cl.consumed > 0) {
+      session.backspaces = (session.backspaces || 0) + 1;
       decrementKeys(cl.correctKeys || 0, 0);
       cl.correctKeys = 0;
       cl.consumed = 0;
@@ -1729,6 +1780,13 @@
       }
     }
     if (!prev) return;
+    /* Strict PSC mode locks space-committed words (and previous lines):
+       backspacing is allowed within the current word, never past a completed
+       word boundary. */
+    if (isExam() && state.settings.strictPsc) {
+      if (prevLine !== active || (prev.text === ' ' && prev.done)) return;
+    }
+    session.backspaces = (session.backspaces || 0) + 1;
     session.activeLine = prevLine;
     session.clusterIndex = prevIndex;
     if (prev.done) undoCompletedCluster(prev);
@@ -3461,7 +3519,7 @@
   function newText() {
     session = {
       lines: [], activeLine: 0, clusterIndex: 0, started: false, startTime: 0,
-      lastActivity: 0, lastRecordAt: 0, correctKeys: 0, wrongKeys: 0, lastWord: '',
+      lastActivity: 0, lastRecordAt: 0, correctKeys: 0, wrongKeys: 0, backspaces: 0, lastWord: '',
       words: {}, wordsCorrect: 0, wordsWrong: 0, nextWordId: 0,
       /* EWMA/rhythm timing for this round (see noteKeyTiming). The focus
          diagnostic pill is deliberately not reset here: it keeps showing
@@ -3582,11 +3640,17 @@
   function computeExamResult(ms) {
     var es = examStats(ms);
     var accuracy = es.accuracy * 100;
+    var penalty = Math.max(0, es.gross - es.net);
     return {
       gross: es.gross, net: es.net, accuracy: accuracy,
+      penalty: penalty,
+      netMargin: es.net - EXAM_PASS_NET,
+      accMargin: accuracy - EXAM_PASS_ACC,
+      backspaces: session ? (session.backspaces || 0) : 0,
       keys: es.keys, errors: es.errors,
       correctWords: session.wordsCorrect, wrongWords: session.wordsWrong,
       duration: ms,
+      strict: !!state.settings.strictPsc,
       pass: es.net >= EXAM_PASS_NET && accuracy >= EXAM_PASS_ACC
     };
   }
@@ -3603,6 +3667,22 @@
     el.examNet.textContent = result.net.toFixed(1);
     el.examGross.textContent = result.gross.toFixed(1);
     el.examAcc.textContent = result.accuracy.toFixed(1) + '%';
+    if (el.examPenalty) {
+      var pen = Number(result.penalty) || 0;
+      el.examPenalty.textContent = (pen > 0.05 ? '-' : '') + pen.toFixed(1) + ' wpm';
+      el.examPenalty.className = pen > 0.05 ? 'exam-penalty-err' : '';
+    }
+    if (el.examMargin) {
+      var nm = Number(result.netMargin) || 0;
+      var am = Number(result.accMargin) || 0;
+      el.examMargin.textContent =
+        (nm >= 0 ? '+' : '') + nm.toFixed(1) + ' wpm · ' +
+        (am >= 0 ? '+' : '') + am.toFixed(1) + '%';
+      el.examMargin.className = pass ? 'exam-margin-pass' : 'exam-margin-fail';
+    }
+    if (el.examBackspaces) {
+      el.examBackspaces.textContent = String(result.backspaces || 0);
+    }
     el.examWords.textContent = String(result.correctWords);
     el.examWrong.textContent = String(result.wrongWords);
     el.examKeys.textContent = String(result.keys);
@@ -3615,7 +3695,7 @@
     el.examBest.textContent = best;
 
     el.examMeta.textContent = state.settings.examMinutes + ' min · ' +
-      layoutName() + ' · ' +
+      layoutName() + (result.strict ? ' · Strict PSC' : '') + ' · ' +
       result.keys + ' keystrokes · ' + result.errors + ' errors';
 
     el.examModal.hidden = false;
@@ -3674,6 +3754,8 @@
     el.examResultBtn.hidden = true;
     newText();
     updateExamClock();
+    applyStrictPsc();
+    syncDrillUI();
     syncExamPresetUI();
     updateMetrics();
   }
@@ -3851,6 +3933,8 @@
     var m = Number(minutes);
     if (m !== 1 && m !== 2 && m !== 5) return;
     state.settings.examMinutes = m;
+    applyStrictPsc();
+    syncDrillUI();
     syncExamPresetUI();
     if (isExam()) resetExam();
     scheduleSave();
@@ -3867,6 +3951,7 @@
     el.examBar.hidden = !psc;
     if (el.customBar) el.customBar.hidden = !cst;
     el.examDurationField.hidden = !psc;
+    if (el.strictPscField) el.strictPscField.hidden = !psc;
     el.targetField.hidden = psc;
     el.modeNote.textContent = psc
       ? 'Exam mode streams PSC administrative paragraphs. The clock starts on your first key.'
@@ -3883,6 +3968,8 @@
       });
     });
 
+    applyStrictPsc();
+    syncDrillUI();
     syncExamPresetUI();
     if (psc) updateExamClock();
     if (cst) updateCustomStatus();
@@ -3921,15 +4008,6 @@
     }
 
     if (mode === 'psc') {
-      /* The PSC bank is Nepali prose, so an English profile drops back to the
-         default Nepali keymap before the exam passage is built. */
-      if (state.settings.layout === 'english') {
-        state.settings.layout = 'romanized';
-        shiftHeld = false;
-        buildKeyboard();
-        buildStrip();
-        syncSettingsUI();
-      }
       resetExam();
     } else {
       exam = { started: false, ended: false, startTime: 0, deadline: 0, result: null };
@@ -3944,6 +4022,58 @@
     updateMetrics();
     scheduleSave();
     try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+  }
+
+  function syncDrillUI() {
+    var show = state.settings.mode === 'adaptive' && !isEnglish();
+    if (el.drillRow) el.drillRow.hidden = !show;
+    var preset = currentDrillPreset();
+    if (el.drillFilterGroup) {
+      Array.prototype.forEach.call(
+        el.drillFilterGroup.querySelectorAll('button[data-drill]'),
+        function (b) {
+          var active = b.dataset.drill === preset;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        }
+      );
+    }
+    if (el.insightsConjunctsBtn) el.insightsConjunctsBtn.hidden = isEnglish();
+    if (el.insightsNumeralsBtn) el.insightsNumeralsBtn.hidden = isEnglish();
+  }
+
+  function setDrillPreset(preset) {
+    if (preset !== 'all' && preset !== 'conjuncts' && preset !== 'numerals') return;
+    var changed = state.settings.drillPreset !== preset;
+    state.settings.drillPreset = preset;
+    syncDrillUI();
+    if (changed && state.settings.mode === 'adaptive' && !isEnglish()) {
+      newText();
+    }
+    scheduleSave();
+    if (state.settings.mode === 'adaptive') {
+      try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+    }
+  }
+
+  function applyStrictPsc() {
+    var on = !!state.settings.strictPsc;
+    if (el.examStrictBtn) {
+      el.examStrictBtn.classList.toggle('active', on);
+      el.examStrictBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if (el.strictPscToggle) {
+      el.strictPscToggle.setAttribute('aria-checked', on ? 'true' : 'false');
+    }
+  }
+
+  function setStrictPsc(on) {
+    state.settings.strictPsc = !!on;
+    applyStrictPsc();
+    scheduleSave();
+    if (isExam() && !exam.ended) {
+      try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+    }
   }
 
   function applyHints() {
@@ -4401,21 +4531,16 @@
       el.insightsPsc.textContent = '';
       var span = document.createElement('span');
       var r = pscReadiness();
-      if (isEnglish()) {
-        span.textContent = 'PSC readiness applies to the Nepali layouts.';
-      } else {
-        span.textContent = 'PSC readiness: at least ' + EXAM_PASS_NET +
-          ' net WPM & ' + EXAM_PASS_ACC + '% accuracy — best ' +
-          r.net.toFixed(1) + ' wpm · ' + r.acc.toFixed(1) + '%';
-      }
+      span.textContent = 'PSC readiness: at least ' + EXAM_PASS_NET +
+        ' net WPM & ' + EXAM_PASS_ACC + '% accuracy — best ' +
+        r.net.toFixed(1) + ' wpm · ' + r.acc.toFixed(1) + '%';
       el.insightsPsc.appendChild(span);
-      if (!isEnglish()) {
-        var badge = document.createElement('span');
-        badge.className = 'exam-badge ' + (r.pass ? 'pass' : 'fail');
-        badge.textContent = r.pass ? 'READY' : (r.hasData ? 'NOT YET' : 'NO EXAM YET');
-        el.insightsPsc.appendChild(badge);
-      }
+      var badge = document.createElement('span');
+      badge.className = 'exam-badge ' + (r.pass ? 'pass' : 'fail');
+      badge.textContent = r.pass ? 'READY' : (r.hasData ? 'NOT YET' : 'NO EXAM YET');
+      el.insightsPsc.appendChild(badge);
     }
+    syncDrillUI();
     renderInsightsChart();
     renderInsightsKeys();
   }
@@ -4586,6 +4711,7 @@
 
     document.body.classList.toggle('layout-english', isEnglish());
     document.body.classList.toggle('layout-traditional', isTraditional());
+    syncDrillUI();
 
     el.layoutNote.textContent = isEnglish()
       ? 'English QWERTY — standard 1:1 letter keys. Adaptive practice unlocks e, n, i, t, r, l, s, a, o, u first.'
@@ -4646,19 +4772,6 @@
        layout default (35 wpm for English, 25 wpm for the Nepali layouts). */
     if (state.settings.targetWpmCustom !== true) {
       state.settings.targetWpm = defaultTargetWpmFor(layout);
-    }
-
-    /* PSC exam prose is Nepali, so choosing English leaves the exam and
-       returns to Adaptive practice rather than serving untypeable text. */
-    if (layout === 'english' && isExam()) {
-      state.settings.mode = 'adaptive';
-      exam = { started: false, ended: false, startTime: 0, deadline: 0, result: null };
-      hideExamModal();
-      el.capture.readOnly = false;
-      el.capture.value = '';
-      el.examResultBtn.hidden = true;
-      el.typingArea.classList.remove('exam-locked', 'unfocused', 'started');
-      el.activateOverlay.classList.remove('hide');
     }
 
     buildKeyboard();
@@ -4954,6 +5067,16 @@
       setKeyColors(state.settings.keyColors === false);
     });
   }
+  if (el.strictPscToggle) {
+    el.strictPscToggle.addEventListener('click', function () {
+      setStrictPsc(!state.settings.strictPsc);
+    });
+  }
+  if (el.examStrictBtn) {
+    el.examStrictBtn.addEventListener('click', function () {
+      setStrictPsc(!state.settings.strictPsc);
+    });
+  }
 
   el.themeBtn.addEventListener('click', function () {
     if (themePicker.open) closeThemePicker(false); else openThemePicker();
@@ -5035,13 +5158,45 @@
       if (el.insightsNote) el.insightsNote.textContent = 'Session history cleared.';
     });
   }
+  if (el.drillFilterGroup) {
+    el.drillFilterGroup.addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-drill]');
+      if (!btn) return;
+      setDrillPreset(btn.dataset.drill);
+    });
+  }
   if (el.insightsPracticeBtn) {
     el.insightsPracticeBtn.addEventListener('click', function () {
       closeInsights();
       /* Adaptive word weighting already drills the weakest unlocked keys and
          slowest bigrams, so a fresh adaptive block is a focused round. */
+      state.settings.drillPreset = 'all';
+      syncDrillUI();
       if (state.settings.mode !== 'adaptive') setMode('adaptive');
       else newText();
+      scheduleSave();
+      try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+    });
+  }
+  if (el.insightsConjunctsBtn) {
+    el.insightsConjunctsBtn.addEventListener('click', function () {
+      closeInsights();
+      state.settings.drillPreset = 'conjuncts';
+      syncDrillUI();
+      if (state.settings.mode !== 'adaptive') setMode('adaptive');
+      else newText();
+      scheduleSave();
+      try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+    });
+  }
+  if (el.insightsNumeralsBtn) {
+    el.insightsNumeralsBtn.addEventListener('click', function () {
+      closeInsights();
+      state.settings.drillPreset = 'numerals';
+      syncDrillUI();
+      if (state.settings.mode !== 'adaptive') setMode('adaptive');
+      else newText();
+      scheduleSave();
       try { el.capture.focus({ preventScroll: true }); } catch (e) {}
     });
   }
@@ -5137,6 +5292,18 @@
   applyHints();
   applyTheme();
   updateExamClock();
+
+  /* Refresh cached Devanagari word widths once bundled Noto Sans Devanagari
+     woff2 finishes loading, so line budgets match exact glyph metrics. */
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      clearMeasureCache();
+      if (session && !session.started && !isCustom()) {
+        if (isExam()) resetExam();
+        else newText();
+      }
+    }).catch(function () {});
+  }
 
   setInterval(function () {
     if (!session) return;

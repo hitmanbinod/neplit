@@ -104,6 +104,25 @@ required.forEach(function (word) {
   }
 });
 
+/* 5b. Romanized slash-date drills: must be 100% typeable on Romanized layout. */
+if (Array.isArray(NT.ROMANIZED_DATE_WORDS)) {
+  NT.ROMANIZED_DATE_WORDS.forEach(function (entry, idx) {
+    var label = 'romanized date ' + (idx + 1) + ' (' + entry + ')';
+    var rem = entry;
+    var guard = 0;
+    while (rem) {
+      var ch = Array.from(rem)[0];
+      var loc = NT.bestRomanKeyFor(rem);
+      if (!loc || loc.out !== ch) {
+        fail('romanized stuck on ' + JSON.stringify(ch) + ' in ' + label);
+        return;
+      }
+      rem = rem.slice(ch.length);
+      if (++guard > 50) { fail('romanized runaway on ' + label); return; }
+    }
+  });
+}
+
 /* 6. PSC exam sentences: same keymap guarantees, plus exam formatting. */
 var SENTENCES = NT.PSC_SENTENCES;
 if (!Array.isArray(SENTENCES) || !SENTENCES.length) {
@@ -151,6 +170,65 @@ if (!Array.isArray(SENTENCES) || !SENTENCES.length) {
   }
   if (totalWords < 400) {
     fail('exam bank too small: ' + totalWords + ' words');
+  }
+}
+
+/* 6b. Cohesive multi-paragraph Nepali PSC passages. */
+var PASSAGES = NT.PSC_PASSAGES;
+if (!Array.isArray(PASSAGES) || !PASSAGES.length) {
+  fail('NT.PSC_PASSAGES is missing or empty');
+} else {
+  if (PASSAGES.length < 8) {
+    fail('expected at least 8 Nepali PSC passages, found ' + PASSAGES.length);
+  }
+  var passageWords = 0;
+  PASSAGES.forEach(function (passage, i) {
+    var label = 'Nepali PSC passage ' + (i + 1);
+    if (typeof passage !== 'string' || !passage) { fail(label + ' is empty'); return; }
+    if (passage !== passage.trim()) fail(label + ' has surrounding whitespace');
+    if (/\s{2,}/.test(passage)) fail(label + ' has a double space');
+    if (/[A-Za-z0-9]/.test(passage)) fail(label + ' contains ASCII letters or digits');
+    if (passage.slice(-1) !== '।') fail(label + ' does not end with a danda');
+    if (!/[०-९]/.test(passage)) fail(label + ' has no Nepali numeral');
+    if (passage.indexOf('\u094d') === -1) fail(label + ' has no conjunct');
+    var words = passage.split(/\s+/);
+    passageWords += words.length;
+    /* Check each word individually through both keymaps (keeps runaway guard safe). */
+    words.forEach(function (w, wi) {
+      checkTypeable(w, label + ' word ' + (wi + 1) + ' (' + w + ')');
+    });
+  });
+  if (passageWords < 600) {
+    fail('Nepali PSC passages too short: ' + passageWords + ' words');
+  }
+}
+
+/* 6c. English PSC administrative exam passages. */
+var EN_PASSAGES = NT.ENGLISH_PSC_PASSAGES;
+if (!Array.isArray(EN_PASSAGES) || !EN_PASSAGES.length) {
+  fail('NT.ENGLISH_PSC_PASSAGES is missing or empty');
+} else {
+  if (EN_PASSAGES.length < 8) {
+    fail('expected at least 8 English PSC passages, found ' + EN_PASSAGES.length);
+  }
+  var enPassageWords = 0;
+  EN_PASSAGES.forEach(function (passage, i) {
+    var label = 'English PSC passage ' + (i + 1);
+    if (typeof passage !== 'string' || !passage) { fail(label + ' is empty'); return; }
+    if (passage !== passage.trim()) fail(label + ' has surrounding whitespace');
+    if (/\s{2,}/.test(passage)) fail(label + ' has a double space');
+    enPassageWords += passage.split(/\s+/).length;
+    for (var j = 0; j < passage.length; j++) {
+      var ch = passage[j];
+      var loc = NT.bestEnglishKeyFor(passage.slice(j));
+      if (!loc || loc.out !== ch) {
+        fail('english keymap stuck on ' + JSON.stringify(ch) + ' in ' + label);
+        return;
+      }
+    }
+  });
+  if (enPassageWords < 500) {
+    fail('English PSC passages too short: ' + enPassageWords + ' words');
   }
 }
 
@@ -247,6 +325,14 @@ if (Array.isArray(NT.PSC_SENTENCES)) {
   console.log('Exam bank check passed.');
   console.log('  sentences:    ' + NT.PSC_SENTENCES.length);
   console.log('  words:        ' + NT.PSC_SENTENCES.join(' ').split(/\s+/).length);
+  if (Array.isArray(NT.PSC_PASSAGES)) {
+    console.log('  ne passages:  ' + NT.PSC_PASSAGES.length + ' (' +
+      NT.PSC_PASSAGES.join(' ').split(/\s+/).length + ' words)');
+  }
+  if (Array.isArray(NT.ENGLISH_PSC_PASSAGES)) {
+    console.log('  en passages:  ' + NT.ENGLISH_PSC_PASSAGES.length + ' (' +
+      NT.ENGLISH_PSC_PASSAGES.join(' ').split(/\s+/).length + ' words)');
+  }
   console.log('  both layouts: 100% typeable');
 }
 if (Array.isArray(NT.ENGLISH_WORDS)) {

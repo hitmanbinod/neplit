@@ -257,6 +257,15 @@
               <span class="daily-goal-text" id="dailyGoalText">0 / 15 minutes</span>
             </div>
           </div>
+
+          <div class="meta-row" id="drillRow">
+            <span class="meta-key">Focus:</span>
+            <div class="drill-pills" id="drillFilterGroup" role="group" aria-label="PSC practice focus">
+              <button type="button" class="drill-pill active" data-drill="all" aria-pressed="true">All Adaptive</button>
+              <button type="button" class="drill-pill" data-drill="conjuncts" aria-pressed="false" title="Filter words containing halant (्) conjuncts and half-letters">संयुक्ताक्षर · Conjuncts</button>
+              <button type="button" class="drill-pill" data-drill="numerals" aria-pressed="false" title="Drill Nepali digits ०–९, years, currency रु and dates">अङ्क तथा मिति · Numerals</button>
+            </div>
+          </div>
         </section>
 
         <!-- PSC exam clock + duration presets -->
@@ -267,6 +276,9 @@
             <span class="exam-status" id="examStatus">starts on first key</span>
           </div>
           <div class="exam-bar-actions">
+            <button class="exam-strict-btn" id="examStrictBtn" type="button"
+                    aria-pressed="false"
+                    title="Lock submitted words (Strict PSC) — prevents backspacing into space-committed words">Strict PSC</button>
             <div class="exam-presets" id="examPresets" role="group" aria-label="Exam duration">
               <button type="button" data-minutes="1">1m</button>
               <button type="button" data-minutes="2">2m</button>
@@ -464,6 +476,17 @@
       <p class="seg-note">The countdown starts on your first keystroke.</p>
     </div>
 
+    <div class="field switch-field" id="strictPscField" hidden>
+      <div class="switch-row">
+        <div class="switch-copy">
+          <div class="switch-title">Lock submitted words (Strict PSC)</div>
+          <p class="seg-note">Prevents backspacing into already space-committed words, matching strict government exam software.</p>
+        </div>
+        <button class="switch" id="strictPscToggle" type="button" role="switch"
+                aria-checked="false" aria-label="Lock submitted words (Strict PSC)"><span></span></button>
+      </div>
+    </div>
+
     <div class="field switch-field">
       <div class="switch-row">
         <div class="switch-copy">
@@ -530,6 +553,8 @@
 
       <div class="exam-actions insights-actions">
         <button class="btn primary" id="insightsPracticeBtn" type="button">Practice Weakest Keys</button>
+        <button class="btn" id="insightsConjunctsBtn" type="button">Drill Conjuncts</button>
+        <button class="btn" id="insightsNumeralsBtn" type="button">Drill Numerals</button>
         <button class="btn" id="insightsExportBtn" type="button">Export stats (JSON)</button>
         <button class="btn danger" id="insightsClearBtn" type="button">Clear session history</button>
       </div>
@@ -562,6 +587,9 @@
       <div class="exam-grid">
         <div><span>Gross WPM</span><strong id="examGross">0.0</strong></div>
         <div><span>Accuracy</span><strong id="examAcc">0.0%</strong></div>
+        <div><span>Error penalty</span><strong id="examPenalty">0.0 wpm</strong></div>
+        <div><span>Pass margin</span><strong id="examMargin">—</strong></div>
+        <div><span>Backspaces</span><strong id="examBackspaces">0</strong></div>
         <div><span>Correct words</span><strong id="examWords">0</strong></div>
         <div><span>Wrong words</span><strong id="examWrong">0</strong></div>
         <div><span>Keystrokes</span><strong id="examKeys">0</strong></div>

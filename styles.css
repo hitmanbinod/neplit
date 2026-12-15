@@ -2,9 +2,36 @@
    Neplit - Nepali typing tutor
    Keybr-calibrated visual design: content sits directly on one continuous
    canvas, metadata reads as compact label/value rows, and the keyboard is a
-   resizable finger-zone map. Six eye-friendly themes; Devanagari line-height
-   stays at 1.9 so upper and lower matras never clip.
+   resizable finger-zone map. Twenty-four eye-friendly themes; Devanagari
+   line-height stays at 1.9 so upper and lower matras never clip.
    ========================================================================== */
+
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("assets/fonts/NotoSansDevanagari-Regular.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF;
+}
+
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("assets/fonts/NotoSansDevanagari-Medium.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF;
+}
+
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("assets/fonts/NotoSansDevanagari-SemiBold.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF;
+}
 
 :root {
   /* type */
@@ -1441,6 +1468,40 @@ body {
   color: var(--muted);
 }
 
+.meta-row[hidden] { display: none; }
+
+.drill-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.drill-pill {
+  padding: 2px 9px;
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ne), var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: color 0.14s var(--ease), background-color 0.14s var(--ease), border-color 0.14s var(--ease);
+}
+
+.drill-pill:hover {
+  color: var(--ink);
+  border-color: var(--border);
+}
+
+.drill-pill.active {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
 /* all-keys confidence tiles: 20 x 22, colour-coded, flush with the label */
 .char-strip {
   display: flex;
@@ -1683,6 +1744,30 @@ body {
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
+}
+
+.exam-strict-btn {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.14s var(--ease), background-color 0.14s var(--ease), border-color 0.14s var(--ease);
+}
+
+.exam-strict-btn:hover {
+  color: var(--ink);
+  border-color: var(--faint);
+}
+
+.exam-strict-btn.active {
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .exam-presets {
@@ -3196,6 +3281,10 @@ body.modal-open { overflow: hidden; }
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
+
+.exam-grid strong.exam-margin-pass { color: var(--green); }
+.exam-grid strong.exam-margin-fail,
+.exam-grid strong.exam-penalty-err { color: var(--err-fg); }
 
 .exam-bench {
   margin: 16px 0 0;
