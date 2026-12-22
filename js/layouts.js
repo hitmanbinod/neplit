@@ -159,10 +159,19 @@
     });
   });
 
+  function firstCodePoint(str) {
+    if (!str) return '';
+    var code = str.charCodeAt(0);
+    if (code >= 0xD800 && code <= 0xDBFF && str.length > 1) {
+      var next = str.charCodeAt(1);
+      if (next >= 0xDC00 && next <= 0xDFFF) return str.slice(0, 2);
+    }
+    return str.charAt(0);
+  }
+
   function bestEnglishKeyFor(remaining) {
     if (!remaining) return null;
-    var ch = Array.from(remaining)[0];
-    return ENGLISH_SINGLE[ch] || null;
+    return ENGLISH_SINGLE[firstCodePoint(remaining)] || null;
   }
 
   /* Fast lookup of every physical-key output on the traditional layout. */
@@ -266,8 +275,7 @@
 
   function bestRomanKeyFor(remaining) {
     if (!remaining) return null;
-    var chars = Array.from(remaining);
-    return ROMAN_SINGLE[chars[0]] || null;
+    return ROMAN_SINGLE[firstCodePoint(remaining)] || null;
   }
 
   /* ---------------------------------------------------------------- */
@@ -331,6 +339,7 @@
   root.NT.bestRomanKeyFor = bestRomanKeyFor;
   root.NT.bestEnglishKeyFor = bestEnglishKeyFor;
   root.NT.splitGraphemes = splitGraphemes;
+  root.NT.firstCodePoint = firstCodePoint;
   root.NT.normalize = normalize;
   root.NT.isDevanagariText = isDevanagariText;
   root.NT.getKeyInfo = getKeyInfo;

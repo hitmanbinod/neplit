@@ -27,7 +27,7 @@ Sub KillStalePythonOn8080()
     "foreach ($c in $conns) { $proc = Get-Process -Id $c.OwningProcess -ErrorAction SilentlyContinue; " & _
     "if ($proc -and $proc.ProcessName -like 'python*') { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } }; " & _
     "Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | " & _
-    "Where-Object { $_.Name -like 'python*' -and $_.CommandLine -like '*http.server*8080*' } | " & _
+    "Where-Object { $_.Name -like 'python*' -and ($_.CommandLine -like '*http.server*8080*' -or $_.CommandLine -like '*server.py*') } | " & _
     "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" & q
   sh.Run killCmd, 0, True
   Err.Clear
@@ -48,8 +48,12 @@ sh.CurrentDirectory = dir
 ' wherever the shortcut happened to launch from), and --directory says the
 ' same explicitly. Run (not Exec) so the detached server keeps living after
 ' this script exits -- Exec's stdio pipes close on exit and would kill it.
-cmd = "cmd.exe /c cd /d " & q & dir & q & " && " & q & pythonExe & q & _
-  " -m http.server 8080 --bind localhost --directory " & q & dir & q
+If fso.FileExists(dir & "\server.py") Then
+  cmd = "cmd.exe /c cd /d " & q & dir & q & " && " & q & pythonExe & q & " " & q & dir & "\server.py" & q
+Else
+  cmd = "cmd.exe /c cd /d " & q & dir & q & " && " & q & pythonExe & q & _
+    " -m http.server 8080 --bind localhost --directory " & q & dir & q
+End If
 sh.Run cmd, 0, False
 
 For i = 1 To 30

@@ -7,6 +7,7 @@
   <meta name="description" content="Neplit is a calm, offline-first Nepali and English typing tutor. Learn one grapheme at a time.">
   <meta name="theme-color" content="#323437">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/NotoSansDevanagari-Regular.woff2" crossorigin>
   <!-- manifest.json is attached by the boot script below, and only on
        http(s): a static <link rel="manifest"> makes Chrome log a CORS error
        when index.html is opened straight from file://. -->
@@ -20,7 +21,13 @@
         classic: 'keybr-light', warm: 'warm-paper', slate: 'keybr-dark',
         sage: 'olive-sage', nordic: 'keybr-dark', matcha: 'olive-sage'
       };
-      var VALID = ['keybr-dark', 'keybr-light', 'warm-paper', 'nordic-mist',
+      var VALID = [
+        'keybr-dark', 'keybr-light', 'keybr-aurora', 'keybr-bamboo', 'keybr-cloud',
+        'keybr-coffee', 'keybr-comet', 'keybr-constellation', 'keybr-cosmos', 'keybr-dunes',
+        'keybr-eclipse', 'keybr-ember', 'keybr-garden', 'keybr-honey', 'keybr-lunar',
+        'keybr-mist', 'keybr-nebula', 'keybr-orbit', 'keybr-paper', 'keybr-rain',
+        'keybr-sakura', 'keybr-tea', 'keybr-waves',
+        'warm-paper', 'nordic-mist',
         'olive-sage', 'solar-dusk', 'serika-dark', 'serika-light', 'dracula',
         'monokai', 'botanical', 'carbon', 'gruvbox-dark', 'catppuccin',
         'tokyo-night', 'paper-white', 'zen-garden', 'matcha-mist',
@@ -28,7 +35,17 @@
         'abyssal-blue', 'midnight-rose', 'nord', 'bento', 'paper',
         'stealth', 'rose-pine', 'solarized-light', '8008', 'miami-nights',
         'retrocast', 'laser', 'peach-blossom', 'cyberpunk', 'mint',
-        'strawberry'];
+        'strawberry', 'neon-synth', 'matrix', 'iceberg-light', 'modern-ink',
+        'breeze',
+        'fundamentals', 'everforest', 'everforest-light', 'kanagawa',
+        'slate-calm', 'linen', 'sage-dusk', 'moonstone',
+        'himalayan-sunrise', 'kathmandu-clay', 'aurora-borealis', 'arcade-1984',
+        'cherry-soda', 'tangerine-dream', 'grape-soda', 'volcano-ember',
+        'mango-lassi', 'matcha-boba', 'bubblegum-pop', 'cotton-candy',
+        'lavender-haze', 'gameboy-pocket',
+        'velvet-espresso', 'pine-shadow', 'dusk-slate', 'smoked-plum',
+        'graphite-mint', 'warm-coal', 'midnight-tea', 'cedar-night',
+        'rainy-window', 'matcha-dusk', 'ink-and-gold', 'mocha-fog'];
       /* Canvas colour per theme, mirrored from styles.css. The desktop PWA
          window paints its title bar with meta[name="theme-color"], so it is
          kept on the active theme's --bg. */
@@ -70,7 +87,67 @@
         'peach-blossom': '#292929',
         'cyberpunk': '#1b1429',
         'mint': '#0d1f1d',
-        'strawberry': '#f6e8ec'
+        'strawberry': '#f6e8ec',
+        'neon-synth': '#0d0f24',
+        'matrix': '#060d08',
+        'iceberg-light': '#f2f6fb',
+        'modern-ink': '#ffffff',
+        'breeze': '#edf4fa',
+        'keybr-garden': '#c8e0b4',
+        'keybr-coffee': '#2b211b',
+        'keybr-honey': '#f6ebd1',
+        'fundamentals': '#585c5e',
+        'everforest': '#2d353b',
+        'everforest-light': '#f3ead3',
+        'kanagawa': '#1f1f28',
+        'slate-calm': '#262b30',
+        'linen': '#f5f1e8',
+        'sage-dusk': '#222926',
+        'moonstone': '#20242c',
+        'himalayan-sunrise': '#181c2e',
+        'kathmandu-clay': '#261a17',
+        'aurora-borealis': '#0f1c21',
+        'arcade-1984': '#151226',
+        'cherry-soda': '#22141c',
+        'tangerine-dream': '#1f1924',
+        'grape-soda': '#1b152b',
+        'volcano-ember': '#191514',
+        'mango-lassi': '#fdf4e3',
+        'matcha-boba': '#eef4e6',
+        'bubblegum-pop': '#f6edf8',
+        'cotton-candy': '#ecf5fc',
+        'lavender-haze': '#f1eefb',
+        'gameboy-pocket': '#d9e2c3',
+        'velvet-espresso': '#1c1816',
+        'pine-shadow': '#171e1b',
+        'dusk-slate': '#1c2029',
+        'smoked-plum': '#1e1922',
+        'graphite-mint': '#202325',
+        'warm-coal': '#211f1d',
+        'midnight-tea': '#162024',
+        'cedar-night': '#1d1a17',
+        'rainy-window': '#1d2228',
+        'matcha-dusk': '#1c2019',
+        'ink-and-gold': '#181a1f',
+        'mocha-fog': '#221d1c',
+        'keybr-waves': '#1f242c',
+        'keybr-dunes': '#f5f0e6',
+        'keybr-aurora': '#192324',
+        'keybr-mist': '#eef2f0',
+        'keybr-sakura': '#f7eff1',
+        'keybr-bamboo': '#1a231e',
+        'keybr-cloud': '#edf3f8',
+        'keybr-ember': '#221d1b',
+        'keybr-paper': '#f6f4ef',
+        'keybr-cosmos': '#181b28',
+        'keybr-comet': '#141926',
+        'keybr-constellation': '#161b26',
+        'keybr-eclipse': '#14141a',
+        'keybr-lunar': '#1b1e24',
+        'keybr-nebula': '#1a1728',
+        'keybr-orbit': '#161f24',
+        'keybr-tea': '#1b211c',
+        'keybr-rain': '#1b2025'
       };
       var t = 'keybr-dark';
       try {
@@ -114,6 +191,14 @@
         <div class="rail-group">
           <div class="rail-title">Practice</div>
           <div class="mode-switch rail-list" id="modeSwitch" role="group" aria-label="Practice mode">
+            <button type="button" class="rail-item" data-mode="default" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 7h16"></path>
+                <path d="M4 12h16"></path>
+                <path d="M4 17h10"></path>
+              </svg>
+              <span class="rail-label">Classic</span>
+            </button>
             <button type="button" class="rail-item active" data-mode="adaptive" aria-pressed="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M4 16.5l5-5 3.5 3.5 7-7"></path>
@@ -199,6 +284,15 @@
             </svg>
             <span class="rail-label">Hints</span>
           </button>
+          <button class="rail-item install-app-btn" id="installAppBtn" type="button"
+                  title="Install Neplit as an app" aria-label="Install Neplit as an app" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"></path>
+              <path d="M7 10l5 5 5-5"></path>
+              <path d="M5 20h14"></path>
+            </svg>
+            <span class="rail-label">Install</span>
+          </button>
           <button class="rail-item insights-btn" id="insightsBtn" type="button"
                   aria-haspopup="dialog" aria-expanded="false" aria-controls="insightsModal"
                   aria-label="Insights & analytics" title="Insights & analytics">
@@ -216,6 +310,23 @@
             </svg>
             <span class="rail-label">Settings</span>
           </button>
+          <div class="sound-rail-row" id="soundRailRow">
+            <button class="rail-item sound-btn" id="soundBtn" type="button"
+                    aria-haspopup="dialog" aria-expanded="false" aria-controls="soundModal"
+                    title="Sound settings" aria-label="Sound settings">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 10v4"></path>
+                <path d="M8 6v12"></path>
+                <path d="M12 3v18"></path>
+                <path d="M16 7v10"></path>
+                <path d="M20 10v4"></path>
+              </svg>
+              <span class="rail-label sound-trigger-name" id="soundTriggerName">Sound</span>
+            </button>
+            <button class="switch sound-rail-toggle" id="soundRailToggle" type="button" role="switch"
+                    aria-checked="false" aria-label="Toggle typing sounds"
+                    title="Turn typing sounds on or off"><span></span></button>
+          </div>
           <button class="rail-item theme-btn" id="themeBtn" type="button"
                   aria-haspopup="dialog" aria-expanded="false" aria-controls="themeModal"
                   title="Theme (Ctrl+Shift+P)" aria-label="Theme">
@@ -242,6 +353,7 @@
              Keybr-style block. Hovering shows its frame, the top drag strip
              and the bottom-right move anchor; dragging any of them
              repositions the whole block. -->
+        <div class="workspace-slot" id="workspaceSlot">
         <div class="top-workspace-box" id="topWorkspaceBox">
 
         <!-- Theme-matched top drag strip, identical to the keyboard's: grab it
@@ -253,7 +365,7 @@
 
         <!-- compact Keybr metadata block: label / value rows, left-aligned -->
         <section class="meta" aria-label="Live metrics">
-          <div class="meta-row">
+          <div class="meta-row meta-metrics-row" id="metricsRow">
             <span class="meta-key">Metrics:</span>
             <div class="meta-values">
               <span class="meta-stat" id="speedStat" title="goal 25 wpm">
@@ -272,30 +384,45 @@
                 <span class="meta-label" id="scoreLabel">Score</span>
                 <span class="meta-num"><strong id="scoreValue">0</strong><span class="meta-unit" id="scoreUnit"></span></span>
               </span>
+              <button type="button" class="meta-toggle" id="metaToggle" aria-controls="metaDetails"
+                      aria-expanded="true" aria-label="Hide details">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6"></path>
+                </svg>
+              </button>
             </div>
           </div>
 
-          <div class="meta-row">
-            <span class="meta-key">All keys:</span>
-            <div class="char-strip" id="charStrip" role="list"
-                 aria-label="All keys: character confidence, most frequent first"></div>
+          <div class="meta-details" id="metaDetails">
+          <div class="meta-row meta-adaptive-only">
+            <span class="meta-key all-keys-label" id="allKeysLabel">All keys:</span>
+            <div class="all-keys-body">
+              <div class="char-strip" id="charStrip" role="list"
+                   aria-label="All keys: character confidence, most frequent first"></div>
+              <button type="button" class="keys-more-btn" id="keysMoreBtn" aria-expanded="false" aria-controls="charStrip" aria-label="Show all keys" title="Show all keys" hidden>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6"></path>
+                </svg>
+              </button>
+            </div>
           </div>
 
-          <div class="meta-row">
+          <div class="meta-row meta-adaptive-only">
             <span class="meta-key">Current key:</span>
             <div class="current-row">
               <span class="key-tile empty" id="currentKeyTile" aria-hidden="true">·</span>
               <span class="current-hint" id="currentHint">Ready</span>
               <span class="current-progress" id="currentProgress" title="" aria-hidden="true"><span class="current-progress-fill" id="currentProgressFill"></span></span>
+              <span class="current-ready" id="currentReady"></span>
               <span class="meta-stat"><span class="meta-label">Last speed</span><span class="meta-num"><strong id="lastSpeedValue">0</strong> <span class="meta-unit">wpm</span></span></span>
               <span class="meta-stat"><span class="meta-label">Top speed</span><span class="meta-num"><strong id="topSpeedValue">0</strong> <span class="meta-unit">wpm</span></span></span>
-              <span class="meta-stat"><span class="meta-label">Learning rate</span><span class="meta-num"><strong id="learningRateValue">0</strong> <span class="meta-unit">chars/min</span></span></span>
+              <span class="meta-stat"><span class="meta-label">Learning rate</span><span class="meta-num"><strong id="learningRateValue">Uncertain</strong> <span class="meta-unit" id="learningRateUnit">chars/min</span></span></span>
             </div>
           </div>
 
-          <div class="meta-row">
+          <div class="meta-row meta-adaptive-only">
             <span class="meta-key">Accuracy:</span>
-            <span class="accuracy-status" id="accuracyStatus" role="status">No accuracy mistakes.</span>
+            <span class="accuracy-status" id="accuracyStatus" role="status">No accuracy streaks.</span>
           </div>
 
           <div class="meta-row">
@@ -308,10 +435,37 @@
 
           <div class="meta-row" id="drillRow">
             <span class="meta-key">Focus:</span>
-            <div class="drill-pills" id="drillFilterGroup" role="group" aria-label="PSC practice focus">
-              <button type="button" class="drill-pill active" data-drill="all" aria-pressed="true">All Adaptive</button>
-              <button type="button" class="drill-pill" data-drill="conjuncts" aria-pressed="false" title="Filter words containing halant (्) conjuncts and half-letters">संयुक्ताक्षर · Conjuncts</button>
-              <button type="button" class="drill-pill" data-drill="numerals" aria-pressed="false" title="Drill Nepali digits ०–९, years, currency रु and dates">अङ्क तथा मिति · Numerals</button>
+            <div class="drill-bar" id="drillBar">
+              <div class="drill-pills" id="drillFilterGroup" role="group" aria-label="PSC practice focus">
+                <button type="button" class="drill-pill active" data-drill="all" aria-pressed="true">All Adaptive</button>
+                <button type="button" class="drill-pill" data-drill="conjuncts" aria-pressed="false" title="Filter words containing halant (्) conjuncts and half-letters">संयुक्ताक्षर · Conjuncts</button>
+                <button type="button" class="drill-pill" data-drill="numerals" aria-pressed="false" title="Drill Nepali digits ०–९, years, currency रु and dates">अङ्क तथा मिति · Numerals</button>
+              </div>
+            </div>
+          </div>
+          </div>
+        </section>
+
+        <!-- classic (Monkeytype-style) plain typing bar -->
+        <section class="exam-bar custom-bar default-bar" id="defaultBar" aria-label="Classic typing options" hidden>
+          <div class="exam-clock-wrap custom-bar-info">
+            <span class="exam-clock-label">Classic</span>
+            <strong class="custom-time-badge" id="defaultTimeBadge" role="timer" aria-label="Time remaining" hidden>00:30</strong>
+            <span class="exam-status" id="defaultStatus">1k words · starts on first key</span>
+          </div>
+          <div class="exam-bar-actions custom-bar-actions">
+            <div class="custom-bar-time-seg" id="defaultTierSeg" role="group" aria-label="Word pool difficulty">
+              <button type="button" data-default-tier="1k" aria-pressed="false">1k</button>
+              <button type="button" data-default-tier="5k" aria-pressed="false">5k</button>
+              <button type="button" data-default-tier="10k" aria-pressed="false">10k</button>
+              <button type="button" data-default-tier="25k" aria-pressed="false">25k</button>
+            </div>
+            <div class="custom-bar-time-seg" id="defaultTimeSeg" role="group" aria-label="Test duration">
+              <button type="button" data-default-sec="0" aria-pressed="false">Off</button>
+              <button type="button" data-default-sec="15" aria-pressed="false">15s</button>
+              <button type="button" data-default-sec="30" class="active" aria-pressed="true">30s</button>
+              <button type="button" data-default-sec="60" aria-pressed="false">1m</button>
+              <button type="button" data-default-sec="120" aria-pressed="false">2m</button>
             </div>
           </div>
         </section>
@@ -324,13 +478,11 @@
             <span class="exam-status" id="examStatus">starts on first key</span>
           </div>
           <div class="exam-bar-actions">
-            <button class="exam-strict-btn" id="examStrictBtn" type="button"
-                    aria-pressed="false"
-                    title="Lock submitted words (Strict PSC) — prevents backspacing into space-committed words">Strict PSC</button>
             <div class="exam-presets" id="examPresets" role="group" aria-label="Exam duration">
-              <button type="button" data-minutes="1">1m</button>
-              <button type="button" data-minutes="2">2m</button>
-              <button type="button" data-minutes="5" class="active">5m</button>
+              <button type="button" id="examPreset30s" data-seconds="30">30s</button>
+              <button type="button" data-seconds="60" data-minutes="1">1m</button>
+              <button type="button" data-seconds="120" data-minutes="2">2m</button>
+              <button type="button" data-seconds="300" data-minutes="5" class="active">5m</button>
             </div>
             <button class="exam-result-btn" id="examResultBtn" type="button" hidden>Result</button>
           </div>
@@ -338,18 +490,76 @@
 
         <!-- custom text bar -->
         <section class="exam-bar custom-bar" id="customBar" aria-label="Custom text" hidden>
-          <div class="exam-clock-wrap">
+          <div class="exam-clock-wrap custom-bar-info">
             <span class="exam-clock-label">Custom</span>
+            <strong class="custom-time-badge" id="customTimeBadge" role="timer" aria-label="Custom time remaining" hidden>01:00</strong>
             <span class="exam-status" id="customStatus">no passage yet</span>
           </div>
-          <div class="exam-bar-actions">
-            <button class="exam-result-btn" id="customPasteBtn" type="button">Paste text</button>
+          <div class="exam-bar-actions custom-bar-actions">
+            <div class="custom-bar-time-seg" id="customBarTimeSeg" role="group" aria-label="Custom time limit">
+              <button type="button" data-custom-sec="0" class="active" aria-pressed="true">Off</button>
+              <button type="button" data-custom-sec="30" aria-pressed="false">30s</button>
+              <button type="button" data-custom-sec="60" aria-pressed="false">1m</button>
+              <button type="button" data-custom-sec="120" aria-pressed="false">2m</button>
+              <button type="button" data-custom-sec="300" aria-pressed="false">5m</button>
+            </div>
+            <div class="custom-nav-group" id="customNavGroup" hidden>
+              <button class="tool-btn custom-nav-btn" id="customPrevBtn" type="button"
+                      aria-label="Previous saved custom text" title="Previous saved text">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 18l-6-6 6-6"></path>
+                </svg>
+              </button>
+              <select class="settings-select custom-bar-select" id="customSelect"
+                      aria-label="Choose saved custom text"></select>
+              <button class="tool-btn custom-nav-btn" id="customNextBtn" type="button"
+                      aria-label="Next saved custom text" title="Next saved text">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 18l6-6-6-6"></path>
+                </svg>
+              </button>
+            </div>
+            <button class="exam-result-btn" id="customPasteBtn" type="button">Manage</button>
           </div>
         </section>
+
+        <!-- empty-language prompt when Custom mode has no text for the active layout -->
+        <section class="custom-empty-prompt" id="customEmptyPrompt" aria-live="polite" hidden>
+          <div class="custom-empty-copy">
+            <strong id="customEmptyTitle">No custom text for this language yet</strong>
+            <p id="customEmptyDesc">Add a passage or phrase to start practicing in this layout.</p>
+          </div>
+          <button class="btn primary btn-sm" id="customEmptyAddBtn" type="button">Add custom text</button>
+        </section>
+
+        <!-- adaptive mode passage tools row -->
+        <div class="tools-row" id="toolsRow">
+          <div class="passage-tools" id="passageTools">
+            <button type="button" class="tool-btn" id="passagePrevBtn" aria-label="Previous round" title="Previous round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6"></path>
+              </svg>
+            </button>
+            <button type="button" class="tool-btn" id="passageNewBtn" aria-label="New text" title="New text">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                <path d="M21 3v6h-6"></path>
+              </svg>
+            </button>
+            <button type="button" class="tool-btn" id="passageNextBtn" aria-label="Next round" title="Next round" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 18l6-6-6-6"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
 
         <!-- typing surface -->
         <section class="typing" id="typingArea" aria-label="Typing practice">
           <div class="text-window" id="textWindow" lang="ne">
+            <span class="smooth-caret" id="smoothCaret" aria-hidden="true"></span>
             <!-- Keybr-style activation overlay: shown while the passage is
                  blurred and unfocused, hidden the moment typing starts. -->
             <div class="activate-overlay" id="activateOverlay">
@@ -375,9 +585,10 @@
           </svg>
         </button>
         </div><!-- /#topWorkspaceBox -->
+        </div><!-- /#workspaceSlot -->
 
         <!-- resizable + draggable virtual keyboard; the area below stays clear -->
-        <section class="keyboard-section" aria-label="Virtual keyboard">
+        <section class="keyboard-section" id="kbSection" aria-label="Virtual keyboard">
           <div class="kb-shell" id="kbShell">
             <div class="kb-drag" id="kbDrag" tabindex="0" role="button"
                  aria-label="Drag to move keyboard. Double-click to center."
@@ -406,11 +617,14 @@
 
   <!-- brief round summary: shown when a finite two-line block is completed -->
   <div class="round-toast" id="roundToast" role="status" aria-live="polite" hidden>
-    <span class="round-toast-label">Round</span>
-    <span><strong id="roundWpm">0</strong> wpm</span>
-    <span><strong id="roundAcc">100</strong>%</span>
-    <span>Score <strong id="roundScore">0</strong></span>
-    <span>Consistency <strong id="roundConsistency">100</strong>%</span>
+    <span class="round-toast-unlock" id="roundUnlockMsg" hidden></span>
+    <span class="round-toast-stats" id="roundToastStats">
+      <span class="round-toast-label">Round</span>
+      <span><strong id="roundWpm">0</strong> wpm</span>
+      <span><strong id="roundAcc">100</strong>%</span>
+      <span>Score <strong id="roundScore">0</strong></span>
+      <span>Consistency <strong id="roundConsistency">100</strong>%</span>
+    </span>
   </div>
 
   <!-- settings popover -->
@@ -425,66 +639,38 @@
     </div>
 
     <div class="settings-body">
-      <div class="settings-section">
-        <div class="settings-section-title">Practice &amp; Layout</div>
-
-        <div class="field">
-          <div class="field-label">Keyboard layout</div>
-          <div class="segmented three layout-seg" id="layoutSeg" role="group" aria-label="Keyboard layout">
-            <button type="button" data-layout="romanized" class="active" aria-pressed="true">Nepali<br>Romanized</button>
-            <button type="button" data-layout="traditional" aria-pressed="false">Nepali<br>Traditional</button>
-            <button type="button" data-layout="english" aria-pressed="false">English<br>QWERTY</button>
+      <div class="settings-section profile-section" id="profileSection">
+        <div class="profile-card">
+          <div class="profile-head">
+            <div class="profile-avatar" id="profileAvatar" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                   stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="8.5" r="3.5"></circle>
+                <path d="M5 19.5c1.5-3.3 4.2-5 7-5s5.5 1.7 7 5"></path>
+              </svg>
+            </div>
+            <div class="profile-meta">
+              <div class="profile-greeting" id="profileGreeting">Good day</div>
+              <div class="profile-sub" id="profileTagHint">Add a name to label your backups</div>
+            </div>
           </div>
-          <p class="seg-note" id="layoutNote">MPP Nepali Unicode Romanized — one glyph per key. Hold Shift for the upper layer.</p>
-        </div>
-
-        <div class="field">
-          <div class="field-label">Practice mode</div>
-          <div class="segmented three" id="settingsModeSeg" role="group" aria-label="Practice mode">
-            <button type="button" data-mode="adaptive" class="active" aria-pressed="true">Adaptive</button>
-            <button type="button" data-mode="psc" aria-pressed="false">PSC Exam</button>
-            <button type="button" data-mode="custom" aria-pressed="false">Custom</button>
+          <div class="profile-input-wrap" id="profileNameField">
+            <input class="settings-text-input profile-input" id="userNameInput" type="text" maxlength="40"
+                   placeholder="Enter your name" autocomplete="name" spellcheck="false"
+                   aria-label="Username for greeting and backup files">
           </div>
-          <p class="seg-note" id="modeNote">Adaptive practice weights words towards characters you are still learning.</p>
         </div>
+      </div>
 
+      <div class="settings-section" id="passageLengthField">
+        <div class="settings-section-title">Practice</div>
         <div class="field">
           <div class="field-label">Passage length</div>
           <div class="segmented two" id="passageModeSeg" role="group" aria-label="Passage length">
             <button type="button" data-passage="two-line" class="active" aria-pressed="true">2-Line Round</button>
             <button type="button" data-passage="endless" aria-pressed="false">Endless</button>
           </div>
-          <p class="seg-note">Adaptive practice finishes a two-line block, records its speed, accuracy and score, then loads the next block.</p>
-        </div>
-
-        <div class="field">
-          <div class="field-label">Typing behavior</div>
-          <div class="segmented two" id="behaviorSeg" role="group" aria-label="Typing behavior">
-            <button type="button" data-behavior="flow" class="active" aria-pressed="true">Monkeytype — Flow</button>
-            <button type="button" data-behavior="stop-on-error" aria-pressed="false">Keybr — Stop on Error</button>
-          </div>
-          <p class="seg-note" id="behaviorNote">Flow advances on mistakes and Backspace edits them; Stop on Error holds the caret until the right key is pressed.</p>
-        </div>
-
-        <div class="field" id="examDurationField" hidden>
-          <div class="field-label">Exam duration</div>
-          <div class="segmented three" id="examDurationSeg" role="group" aria-label="Exam duration">
-            <button type="button" data-minutes="1">1 min</button>
-            <button type="button" data-minutes="2">2 min</button>
-            <button type="button" data-minutes="5" class="active">5 min</button>
-          </div>
-          <p class="seg-note">The countdown starts on your first keystroke.</p>
-        </div>
-
-        <div class="field switch-field" id="strictPscField" hidden>
-          <div class="switch-row">
-            <div class="switch-copy">
-              <div class="switch-title">Lock submitted words (Strict PSC)</div>
-              <p class="seg-note">Prevents backspacing into already space-committed words, matching strict government exam software.</p>
-            </div>
-            <button class="switch" id="strictPscToggle" type="button" role="switch"
-                    aria-checked="false" aria-label="Lock submitted words (Strict PSC)"><span></span></button>
-          </div>
+          <p class="seg-note">2-Line Round finishes each block with stats, then loads the next.</p>
         </div>
       </div>
 
@@ -493,7 +679,7 @@
 
         <div class="field" id="targetField">
           <label class="field-label" for="targetWpm">
-            Target Speed
+            Target speed
             <span class="field-value"><span id="targetWpmValue">25</span> WPM</span>
           </label>
           <div class="range-wrap">
@@ -501,7 +687,6 @@
                    aria-label="Target Speed (WPM): target speed in words per minute">
             <div class="range-ends"><span>20</span><span>80</span></div>
           </div>
-          <p class="seg-note">Keys count as mastered once their EWMA speed reaches this target with low errors.</p>
         </div>
 
         <div class="field" id="dailyGoalField">
@@ -514,7 +699,6 @@
                    aria-label="Daily goal in minutes">
             <div class="range-ends"><span>5 min</span><span>60 min</span></div>
           </div>
-          <p class="seg-note">Active typing time per calendar day shown under the passage metadata.</p>
         </div>
       </div>
 
@@ -545,25 +729,24 @@
           </div>
         </div>
 
-        <div class="field switch-field">
-          <div class="switch-row">
-            <div class="switch-copy">
-              <div class="switch-title">Show keyboard hints</div>
-              <p class="seg-note">Hide the on-screen keyboard and next-key ring for exam-hall conditions.</p>
-            </div>
-            <button class="switch" id="hintsToggle" type="button" role="switch"
-                    aria-checked="true" aria-label="Show keyboard hints"><span></span></button>
+        <div class="field">
+          <div class="field-label">Caret style</div>
+          <div class="segmented five" id="caretStyleSeg" role="group" aria-label="Caret style">
+            <button type="button" data-caret="underline" class="active" aria-pressed="true" title="Underline caret">_</button>
+            <button type="button" data-caret="line" aria-pressed="false" title="Line caret (Monkeytype)">|</button>
+            <button type="button" data-caret="block" aria-pressed="false" title="Block caret">▮</button>
+            <button type="button" data-caret="outline" aria-pressed="false" title="Outline caret">▯</button>
+            <button type="button" data-caret="off" aria-pressed="false" title="Hide caret">Off</button>
           </div>
         </div>
 
-        <div class="field switch-field">
-          <div class="switch-row">
-            <div class="switch-copy">
-              <div class="switch-title">Show space dots</div>
-              <p class="seg-note">Subtle middle dot between words so boundaries stay crisp.</p>
-            </div>
-            <button class="switch" id="spaceDotsToggle" type="button" role="switch"
-                    aria-checked="true" aria-label="Show space dots"><span></span></button>
+        <div class="field">
+          <div class="field-label">Space indicator</div>
+          <div class="segmented four" id="spaceDotsSeg" role="group" aria-label="Space indicator style">
+            <button type="button" data-space-dots="off" aria-pressed="false" title="Hide space indicator">Off</button>
+            <button type="button" data-space-dots="dot" class="active" aria-pressed="true" title="Middle dot">·</button>
+            <button type="button" data-space-dots="box" aria-pressed="false" title="Open box">␣</button>
+            <button type="button" data-space-dots="dash" aria-pressed="false" title="Underscore">_</button>
           </div>
         </div>
 
@@ -571,11 +754,42 @@
           <div class="switch-row">
             <div class="switch-copy">
               <div class="switch-title">Key colors</div>
-              <p class="seg-note">Tint keycaps by finger zone for at-a-glance homing.</p>
             </div>
             <button class="switch" id="keyColorsToggle" type="button" role="switch"
                     aria-checked="true" aria-label="Key colors"><span></span></button>
           </div>
+        </div>
+
+        <div class="field" id="centerLayoutField">
+          <div class="switch-row">
+            <div class="switch-copy">
+              <div class="switch-title">Layout position</div>
+            </div>
+            <button class="btn btn-sm center-layout-btn" id="centerLayoutBtn" type="button">Center</button>
+          </div>
+        </div>
+
+        <div class="field" id="backupDataField">
+          <div class="switch-row">
+            <div class="switch-copy">
+              <div class="switch-title">Progress backup</div>
+            </div>
+            <div class="data-actions">
+              <button class="btn btn-sm" id="shareProgressBtn" type="button">Share</button>
+              <button class="btn btn-sm" id="exportProgressBtn" type="button">Export</button>
+              <button class="btn btn-sm" id="importProgressBtn" type="button">Import</button>
+            </div>
+          </div>
+          <button class="settings-folder-link" id="openBackupFolderBtn" type="button"
+                  title="Open autosave folder" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+            </svg>
+            <span id="openBackupFolderLabel">data/</span>
+          </button>
+          <p class="settings-data-note" id="settingsDataNote" role="status" aria-live="polite" hidden></p>
+          <input id="importProgressInput" type="file" accept=".json,application/json" hidden>
         </div>
       </div>
     </div>
@@ -600,25 +814,105 @@
         </button>
       </div>
 
-      <div class="insights-grid" id="insightsCards"></div>
+      <div class="insights-body">
+        <div class="ins-layout">
+          <div class="ins-area-filters">
+            <div class="ins-filters" id="insFilters">
+              <div class="ins-filter-group" id="insLayoutFilter" role="group" aria-label="Filter by layout">
+                <button type="button" data-val="all" class="active" aria-pressed="true">All</button>
+                <button type="button" data-val="e" aria-pressed="false">English</button>
+                <button type="button" data-val="r" aria-pressed="false">Romanized</button>
+                <button type="button" data-val="t" aria-pressed="false">Traditional</button>
+              </div>
+              <div class="ins-filter-group" id="insRangeFilter" role="group" aria-label="Filter by date range">
+                <button type="button" data-val="7" aria-pressed="false">7 days</button>
+                <button type="button" data-val="30" aria-pressed="false">30 days</button>
+                <button type="button" data-val="all" class="active" aria-pressed="true">All</button>
+              </div>
+            </div>
+            <p class="ins-mixed-note" id="insMixedNote" hidden>Mixed layouts: speeds are not comparable. Choose a layout to compare.</p>
+          </div>
 
-      <div class="insights-psc" id="insightsPsc"></div>
+          <div class="insights-grid ins-area-stats" id="insightsCards"></div>
 
-      <h3 class="insights-heading">WPM &amp; Accuracy trend</h3>
-      <div class="insights-chart" id="insightsChart"></div>
-      <p class="seg-note" id="insightsChartNote"></p>
+          <div class="ins-chart-row ins-area-main">
+            <div class="ins-panel ins-area-chart">
+              <h3 class="insights-heading ins-panel-title">Speed trend</h3>
+              <div class="insights-chart" id="insightsChart"></div>
+              <p class="seg-note" id="insightsChartNote"></p>
+            </div>
+            <div class="ins-panel ins-area-side ins-focus-panel">
+              <h3 class="insights-heading ins-panel-title">Focus for your next session</h3>
+              <div class="ins-focus-list" id="insFocusList"></div>
+              <div class="ins-focus-actions">
+                <button class="btn primary btn-sm" id="insightsPracticeBtn" type="button">Practice Weakest Keys</button>
+                <button class="btn btn-sm" id="insightsConjunctsBtn" type="button">Drill Conjuncts</button>
+                <button class="btn btn-sm" id="insightsNumeralsBtn" type="button">Drill Numerals</button>
+              </div>
+            </div>
+          </div>
 
-      <h3 class="insights-heading">Per-key breakdown · <span id="insightsLayout"></span></h3>
-      <div class="insights-keys" id="insightsKeys"></div>
+          <div class="ins-chart-row ins-area-keys-row">
+            <div class="ins-panel ins-area-chart">
+              <div class="ins-panel-head">
+                <h3 class="insights-heading ins-panel-title">Key heatmap · <span id="insightsLayout"></span></h3>
+                <div class="ins-filter-group" id="insHeatmapMode" role="radiogroup" aria-label="Key heatmap mode">
+                  <button type="button" role="radio" data-hm="speed" class="active" aria-checked="true">Speed</button>
+                  <button type="button" role="radio" data-hm="accuracy" aria-checked="false">Accuracy</button>
+                  <button type="button" role="radio" data-hm="finger" aria-checked="false">By finger</button>
+                </div>
+              </div>
+              <div class="ins-key-heatmap" id="insKeyHeatmap"></div>
+              <div class="ins-bars" id="insKeyBars" hidden></div>
+            </div>
+            <div class="ins-panel ins-area-side">
+              <h3 class="insights-heading ins-panel-title">By character type</h3>
+              <div class="ins-cat-bars" id="insCategoryBars"></div>
+            </div>
+          </div>
 
-      <div class="exam-actions insights-actions">
-        <button class="btn primary" id="insightsPracticeBtn" type="button">Practice Weakest Keys</button>
-        <button class="btn" id="insightsConjunctsBtn" type="button">Drill Conjuncts</button>
-        <button class="btn" id="insightsNumeralsBtn" type="button">Drill Numerals</button>
-        <button class="btn" id="insightsExportBtn" type="button">Export stats (JSON)</button>
-        <button class="btn danger" id="insightsClearBtn" type="button">Clear session history</button>
+          <div class="ins-three-col ins-area-tri">
+            <div class="ins-panel ins-area-keys">
+              <h3 class="insights-heading ins-panel-title">Slowest transitions</h3>
+              <div id="insSlowBigrams"></div>
+            </div>
+            <div class="ins-panel ins-area-bests">
+              <h3 class="insights-heading ins-panel-title">Common mistakes</h3>
+              <div id="insConfusions"></div>
+            </div>
+            <div class="ins-panel ins-area-split">
+              <h3 class="insights-heading ins-panel-title">When you type best</h3>
+              <div id="insTimeOfDay"></div>
+            </div>
+          </div>
+
+          <div class="ins-three-col ins-area-tri2">
+            <div class="ins-panel ins-area-keys">
+              <h3 class="insights-heading ins-panel-title">PSC gross vs net</h3>
+              <div id="insPscGrossNet"></div>
+            </div>
+            <div class="ins-panel ins-area-bests">
+              <h3 class="insights-heading ins-panel-title">PSC personal bests</h3>
+              <div id="insPscTable"></div>
+            </div>
+            <div class="ins-panel ins-area-split">
+              <h3 class="insights-heading ins-panel-title">Activity (14 weeks)</h3>
+              <div class="ins-heat-wrap" id="insHeatmap"></div>
+            </div>
+          </div>
+
+          <div class="insights-psc" id="insightsPsc" hidden></div>
+          <div id="insModeSplit" hidden></div>
+          <div class="insights-keys" id="insightsKeys" hidden></div>
+
+          <div class="insights-footer-actions ins-area-footer">
+            <button class="btn btn-sm" id="insightsExportBtn" type="button">Export backup (JSON)</button>
+            <button class="btn btn-sm" id="insightsImportBtn" type="button">Import backup (JSON)</button>
+            <button class="btn btn-sm danger" id="insightsClearBtn" type="button">Clear session history</button>
+          </div>
+          <p class="exam-meta ins-area-note" id="insightsNote" role="status" aria-live="polite"></p>
+        </div>
       </div>
-      <p class="exam-meta" id="insightsNote" role="status" aria-live="polite"></p>
     </div>
   </div>
 
@@ -660,19 +954,21 @@
       <p class="exam-best" id="examBest">Personal best: —</p>
 
       <div class="exam-actions">
-        <button class="btn primary" id="examRetry" type="button">Try again</button>
-        <button class="btn" id="examAdaptive" type="button">Adaptive practice</button>
+        <button class="btn primary" id="examNewPassage" type="button">New passage</button>
+        <button class="btn" id="examRetry" type="button">Retry same</button>
+        <button class="btn" id="examAdaptive" type="button">Adaptive</button>
       </div>
       <p class="exam-meta" id="examMeta"></p>
     </div>
   </div>
 
-  <!-- custom text modal -->
+  <!-- custom text modal (Insights-matched wide studio) -->
   <div class="exam-modal" id="customModal" hidden>
-    <div class="exam-card custom-card" role="dialog" aria-modal="true" aria-labelledby="customModalTitle">
+    <div class="exam-card insights-card custom-card" role="dialog" aria-modal="true" aria-labelledby="customModalTitle">
       <div class="exam-card-head">
         <div>
           <h2 class="exam-card-title" id="customModalTitle">Custom text</h2>
+          <p class="custom-subtitle">Save passages and phrases by language, then switch between them directly from the typing page.</p>
         </div>
         <button class="icon-btn" id="customClose" type="button" aria-label="Close custom text">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -681,25 +977,132 @@
         </button>
       </div>
 
-      <p class="exam-bench">Paste a passage. Characters your active layout cannot type are removed automatically.</p>
+      <div class="custom-body">
+        <div class="custom-grid">
+          <aside class="ins-panel custom-library-panel" id="customLibrary">
+            <div class="custom-library-head">
+              <div class="custom-library-title-wrap">
+                <h3 class="insights-heading ins-panel-title custom-panel-heading">Saved library</h3>
+                <span class="custom-library-count" id="customSavedCount">0</span>
+              </div>
+              <button class="btn btn-sm custom-new-draft-btn" id="customNewDraftBtn" type="button">+ New</button>
+            </div>
 
-      <textarea class="custom-input" id="customTextarea" lang="ne" rows="6"
-                placeholder="यहाँ नेपाली अनुच्छेद टाँस्नुहोस्…"
-                aria-label="Custom passage"></textarea>
+            <div class="custom-filter-row">
+              <div class="ins-filter-group" id="customLangFilter" role="group" aria-label="Filter saved texts by language">
+                <button type="button" data-lang="all" class="active" aria-pressed="true">All</button>
+                <button type="button" data-lang="nepali" aria-pressed="false">Nepali</button>
+                <button type="button" data-lang="english" aria-pressed="false">English</button>
+              </div>
+            </div>
 
-      <p class="custom-note" id="customNote" aria-live="polite"></p>
+            <input class="custom-search-input" id="customSearchInput" type="search"
+                   placeholder="Search saved texts..." autocomplete="off" spellcheck="false"
+                   aria-label="Search saved custom texts">
 
-      <div class="switch-row custom-loop-row">
-        <div class="switch-copy">
-          <div class="switch-title">Loop passage</div>
+            <div class="custom-saved-list" id="customSavedList" role="listbox" aria-label="Saved custom texts"></div>
+          </aside>
+
+          <section class="ins-panel custom-editor-panel">
+            <div class="custom-editor-head">
+              <h3 class="insights-heading ins-panel-title custom-panel-heading" id="customEditorHeading">Passage editor</h3>
+              <span class="custom-layout-badge" id="customLayoutBadge">Nepali Romanized</span>
+            </div>
+
+            <label class="field-label custom-name-label" for="customNameInput">Title (optional)</label>
+            <input class="custom-name-input" id="customNameInput" type="text" maxlength="80"
+                   placeholder="e.g. Office Memo, PSC Paragraph 1, Daily Quote" aria-label="Custom text title">
+
+            <label class="field-label custom-textarea-label" for="customTextarea">
+              Passage text
+              <span class="custom-stats-inline" id="customStatsInline">0 words · 0 chars</span>
+            </label>
+            <textarea class="custom-input" id="customTextarea" lang="ne" rows="9"
+                      placeholder="यहाँ नेपाली अनुच्छेद टाँस्नुहोस्…"
+                      aria-label="Custom passage"></textarea>
+
+            <p class="custom-note" id="customNote" aria-live="polite"></p>
+
+            <div class="custom-options">
+              <div class="switch-row custom-loop-row">
+                <div class="switch-copy">
+                  <div class="switch-title"><label for="customLoopToggle">Loop passage</label></div>
+                  <p class="seg-note">Repeat continuously after the last word.</p>
+                </div>
+                <button class="switch" id="customLoopToggle" type="button" role="switch"
+                        aria-checked="false" aria-label="Loop passage"><span></span></button>
+              </div>
+              <div class="switch-row custom-loop-row">
+                <div class="switch-copy">
+                  <div class="switch-title"><label for="customShuffleToggle">Shuffle words</label></div>
+                  <p class="seg-note">Randomize word order on each run.</p>
+                </div>
+                <button class="switch" id="customShuffleToggle" type="button" role="switch"
+                        aria-checked="false" aria-label="Shuffle words"><span></span></button>
+              </div>
+            </div>
+
+            <div class="custom-time-row">
+              <div class="field-label custom-time-label">Time limit</div>
+              <div class="segmented five" id="customTimeSeg" role="group" aria-label="Custom time limit">
+                <button type="button" data-custom-sec="0" class="active" aria-pressed="true">Off</button>
+                <button type="button" data-custom-sec="30" aria-pressed="false">30s</button>
+                <button type="button" data-custom-sec="60" aria-pressed="false">1m</button>
+                <button type="button" data-custom-sec="120" aria-pressed="false">2m</button>
+                <button type="button" data-custom-sec="300" aria-pressed="false">5m</button>
+              </div>
+            </div>
+          </section>
         </div>
-        <button class="switch" id="customLoopToggle" type="button" role="switch"
-                aria-checked="false" aria-label="Loop passage"><span></span></button>
+      </div>
+
+      <div class="custom-footer">
+        <span class="custom-footer-hint" id="customFooterHint">Stored offline in your browser profile.</span>
+        <div class="custom-actions">
+          <button class="btn" id="customSaveBtn" type="button" disabled>Save</button>
+          <button class="btn primary" id="customStart" type="button" disabled>Start practice</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- classic (Monkeytype-style) test completion summary -->
+  <div class="exam-modal" id="classicModal" hidden>
+    <div class="exam-card" role="dialog" aria-modal="true" aria-labelledby="classicModalTitle">
+      <div class="exam-card-head">
+        <div>
+          <h2 class="exam-card-title" id="classicModalTitle">Test complete</h2>
+        </div>
+        <button class="icon-btn" id="classicClose" type="button" aria-label="Close result">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="exam-hero">
+        <div class="exam-hero-main">
+          <span class="exam-hero-label">Net speed</span>
+          <div class="exam-hero-value"><strong id="classicWpm">0.0</strong><span>WPM</span></div>
+        </div>
+        <span class="exam-badge classic-badge" id="classicBadge">1K · EN</span>
+      </div>
+
+      <div class="exam-grid">
+        <div><span>Raw WPM</span><strong id="classicRaw">0.0</strong></div>
+        <div><span>Accuracy</span><strong id="classicAcc">0.0%</strong></div>
+        <div><span>Consistency</span><strong id="classicConsistency">0%</strong></div>
+        <div><span>Backspaces</span><strong id="classicBackspaces">0</strong></div>
+        <div><span>Keystrokes</span><strong id="classicKeys">0</strong></div>
+        <div><span>Time</span><strong id="classicTime">00:30</strong></div>
       </div>
 
       <div class="exam-actions">
-        <button class="btn primary" id="customStart" type="button" disabled>Start practice</button>
+        <button class="btn primary" id="classicNewTest" type="button">New test</button>
+        <button class="btn" id="classicRetry" type="button">Retry same</button>
+        <button class="btn" id="classicAdaptive" type="button">Adaptive</button>
       </div>
+      <p class="exam-meta" id="classicMeta"></p>
     </div>
   </div>
 
@@ -710,6 +1113,11 @@
         <div>
           <h2 class="exam-card-title" id="customDoneTitle">Passage complete</h2>
         </div>
+        <button class="icon-btn" id="customDoneClose" type="button" aria-label="Close summary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18"></path>
+          </svg>
+        </button>
       </div>
 
       <div class="exam-hero">
@@ -727,7 +1135,63 @@
 
       <div class="exam-actions">
         <button class="btn primary" id="customRetry" type="button">Retry</button>
-        <button class="btn" id="customNewText" type="button">New text</button>
+        <button class="btn" id="customDoneNext" type="button" hidden>Next text</button>
+        <button class="btn" id="customNewText" type="button">Manage</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- sound quick-picker (Monkeytype-style floating palette like Theme) -->
+  <div class="theme-modal" id="soundModal" role="dialog" aria-modal="true"
+       aria-labelledby="soundModalTitle" hidden>
+    <div class="theme-palette sound-palette" role="document">
+      <div class="sound-pop-head">
+        <h2 class="sound-pop-title" id="soundModalTitle">Sound</h2>
+        <button class="switch" id="soundPopToggle" type="button" role="switch"
+                aria-checked="false" aria-label="Typing sounds"><span></span></button>
+      </div>
+
+      <div class="sound-pop-list" id="soundPopProfiles" role="listbox" aria-label="Sound profiles">
+        <button type="button" class="theme-item sound-item" data-profile="click" role="option" aria-selected="false">
+          <span class="sound-item-name">Click</span>
+          <span class="sound-item-desc">Crisp mechanical</span>
+        </button>
+        <button type="button" class="theme-item sound-item" data-profile="soft" role="option" aria-selected="false">
+          <span class="sound-item-name">Soft</span>
+          <span class="sound-item-desc">Quiet damped tap</span>
+        </button>
+        <button type="button" class="theme-item sound-item" data-profile="thock" role="option" aria-selected="false">
+          <span class="sound-item-name">Thock</span>
+          <span class="sound-item-desc">Deep resonant</span>
+        </button>
+        <button type="button" class="theme-item sound-item" data-profile="typewriter" role="option" aria-selected="false">
+          <span class="sound-item-name">Typewriter</span>
+          <span class="sound-item-desc">Classic double tick</span>
+        </button>
+        <button type="button" class="theme-item sound-item" data-profile="pop" role="option" aria-selected="false">
+          <span class="sound-item-name">Pop</span>
+          <span class="sound-item-desc">Light rounded blip</span>
+        </button>
+      </div>
+
+      <div class="sound-pop-control">
+        <label class="field-label sound-pop-label" for="soundPopVolume">
+          Volume
+          <span class="field-value"><span id="soundPopVolumeValue">40</span>%</span>
+        </label>
+        <input id="soundPopVolume" type="range" min="0" max="100" step="5" value="40"
+               aria-label="Quick sound volume percentage">
+      </div>
+
+      <div class="switch-row sound-pop-err-row">
+        <label class="sound-pop-err-label" for="soundPopErrorToggle">Error tone</label>
+        <button class="switch" id="soundPopErrorToggle" type="button" role="switch"
+                aria-checked="true" aria-label="Error sound"><span></span></button>
+      </div>
+
+      <div class="sound-pop-footer">
+        <button class="btn btn-sm sound-pop-test" id="soundPopTestBtn" type="button">Test</button>
+        <div class="theme-hint sound-pop-hint"><kbd>esc</kbd> — close</div>
       </div>
     </div>
   </div>
@@ -747,9 +1211,10 @@
     </div>
   </div>
 
-  <script src="js/layouts.js"></script>
-  <script src="js/words.js"></script>
-  <script src="js/exam.js"></script>
-  <script src="js/app.js"></script>
+  <script defer src="js/layouts.js"></script>
+  <script defer src="js/words.js"></script>
+  <script defer src="js/words-default.js"></script>
+  <script defer src="js/exam.js"></script>
+  <script defer src="js/app.js"></script>
 </body>
 </html>

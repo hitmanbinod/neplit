@@ -1,0 +1,6 @@
+# Local autosaved user progress & backups
+data/
+
+# Python bytecode cache
+__pycache__/
+*.py[cod]

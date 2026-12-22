@@ -362,3 +362,10 @@ runs without a service worker.
 - Works from `file://` in any current Chromium, Firefox or Safari. Service
   worker registration and the manifest link are skipped there, so the console
   stays error-free.
+
+## Key unlocking
+
+- **Order:** English unlocks keys in Keybr's letter progression order (`e n i a r l t o s ...`, starting with 9 starter keys). Nepali (Romanized and Traditional) unlocks keys in a lexical-greedy order (`र त ा ब ज ि ल स म ...`, starting with 9 starter keys) so early rounds always have at least 30 real typable words without forcing halant (`्`) on lesson 1; signs and Nepali digits (`०–९`) unlock last.
+- **Mastery:** A key counts as mastered (`isMastered`) once its EWMA speed reaches `targetWpm` with low error rate (`< 8%`) and at least 12 samples. Level 5 (green) on the `All keys` strip is reserved for mastered keys.
+- **Storage:** Unlock progress is stored per layout in `state.unlock[layout]` (`{ n, last, extra }`) inside `localStorage` (`nepali-typing-tutor-v1`), separate from per-character EWMA stats in `state.progress`. `n` only increases, so raising `targetWpm` demotes tile colours for practice without re-locking discovered keys.
+- **Adaptive-only:** New keys unlock only in Adaptive practice (at the end of a finite round, or every third completed line in endless mode). PSC Exam, Custom text, and targeted drill presets update per-key stats silently without altering `state.unlock`.

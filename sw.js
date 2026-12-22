@@ -10,7 +10,7 @@
    ========================================================================== */
 'use strict';
 
-var CACHE_NAME = 'neplit-v1';
+var CACHE_NAME = 'neplit-v14';
 
 var PRECACHE = [
   './',
@@ -19,6 +19,7 @@ var PRECACHE = [
   './manifest.json',
   './js/layouts.js',
   './js/words.js',
+  './js/words-default.js',
   './js/exam.js',
   './js/app.js',
   './assets/icon.svg',
@@ -70,6 +71,20 @@ function freshRequest(request) {
   }
 }
 
+function cacheFirst(request) {
+  return caches.match(request).then(function (cached) {
+    if (cached) return cached;
+    return fetch(request).then(function (response) {
+      if (response && response.status === 200 && response.type === 'basic') {
+        return cachePut(request, response.clone())
+          .catch(function () { return null; })
+          .then(function () { return response; });
+      }
+      return response;
+    });
+  });
+}
+
 function networkFirst(request) {
   return fetch(freshRequest(request)).then(function (response) {
     /* Only store clean first-party 200s. Opaque, redirect and error
@@ -99,7 +114,14 @@ self.addEventListener('fetch', function (event) {
   /* Cross-origin requests and anything that is not a plain GET pass through
      untouched. */
   if (request.method !== 'GET') return;
-  if (new URL(request.url).origin !== self.location.origin) return;
+  var url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.indexOf('/api/') === 0) return;
+
+  if (/\.(?:woff2?|png|svg|ico)$/i.test(url.pathname)) {
+    event.respondWith(cacheFirst(request));
+    return;
+  }
 
   event.respondWith(networkFirst(request));
 });
