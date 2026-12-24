@@ -186,8 +186,18 @@
         </div>
       </header>
 
-      <!-- Keybr-style right rail: practice modes, quick layout switch and tools -->
+      <!-- Keybr-style right rail: profile greeting, practice modes, quick layout switch and tools -->
       <aside class="rail" aria-label="Quick options">
+        <button type="button" class="rail-profile" id="railProfileBtn"
+                aria-haspopup="dialog" aria-controls="settingsPop"
+                aria-label="Open profile and settings" title="Profile &amp; Settings" hidden>
+          <span class="rail-profile-greet" id="railProfileGreet">Good day</span>
+          <span class="rail-profile-row">
+            <span class="rail-profile-avatar" id="railProfileAvatar" aria-hidden="true"></span>
+            <span class="rail-profile-name" id="railProfileName"></span>
+          </span>
+        </button>
+
         <div class="rail-group">
           <div class="rail-title">Practice</div>
           <div class="mode-switch rail-list" id="modeSwitch" role="group" aria-label="Practice mode">
@@ -454,6 +464,10 @@
             <span class="exam-status" id="defaultStatus">1k words · starts on first key</span>
           </div>
           <div class="exam-bar-actions custom-bar-actions">
+            <div class="custom-bar-time-seg default-mod-seg" id="defaultModSeg" role="group" aria-label="Text modifiers">
+              <button type="button" data-default-mod="punct" aria-pressed="false" title="Toggle punctuation (@)"><span class="mod-sigil" aria-hidden="true">@</span>punct</button>
+              <button type="button" data-default-mod="num" aria-pressed="false" title="Toggle numbers (#)"><span class="mod-sigil" aria-hidden="true">#</span>num</button>
+            </div>
             <div class="custom-bar-time-seg" id="defaultTierSeg" role="group" aria-label="Word pool difficulty">
               <button type="button" data-default-tier="1k" aria-pressed="false">1k</button>
               <button type="button" data-default-tier="5k" aria-pressed="false">5k</button>

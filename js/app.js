@@ -327,7 +327,8 @@
    'classicModal', 'classicClose', 'classicWpm', 'classicBadge', 'classicRaw', 'classicAcc',
    'classicConsistency', 'classicBackspaces', 'classicKeys', 'classicTime',
    'classicNewTest', 'classicRetry', 'classicAdaptive', 'classicMeta',
-   'defaultBar', 'defaultTimeBadge', 'defaultStatus', 'defaultTierSeg', 'defaultTimeSeg'
+   'defaultBar', 'defaultTimeBadge', 'defaultStatus', 'defaultModSeg', 'defaultTierSeg', 'defaultTimeSeg',
+   'railProfileBtn', 'railProfileGreet', 'railProfileAvatar', 'railProfileName'
   ].forEach(function (id) { el[id] = document.getElementById(id); });
 
   /* ---------------------------------------------------------------- state */
@@ -387,7 +388,8 @@
         dailyGoalMinutes: 15, strictPsc: false, drillPreset: 'all',
         metaCollapsed: false, keysExpanded: false, favoriteThemes: [],
         soundOn: false, soundProfile: 'click', soundVolume: 0.4, soundError: true,
-        defaultTier: 'normal', defaultSeconds: 30, userName: ''
+        defaultTier: 'normal', defaultSeconds: 30,
+        defaultPunctuation: false, defaultNumbers: false, userName: ''
       },
       /* Unlocked key progress is kept per layout, so English practice can
          never overwrite the Devanagari confidence tiles (or vice versa).
@@ -644,6 +646,12 @@
         var dsec = Number(saved.settings.defaultSeconds);
         if (dsec === 0 || dsec === 15 || dsec === 30 || dsec === 60 || dsec === 120) {
           s.settings.defaultSeconds = dsec;
+        }
+        if (typeof saved.settings.defaultPunctuation === 'boolean') {
+          s.settings.defaultPunctuation = saved.settings.defaultPunctuation;
+        }
+        if (typeof saved.settings.defaultNumbers === 'boolean') {
+          s.settings.defaultNumbers = saved.settings.defaultNumbers;
         }
         if (typeof saved.settings.userName === 'string') {
           s.settings.userName = saved.settings.userName.replace(/\s+/g, ' ').trim().slice(0, 40);
@@ -980,6 +988,142 @@
   var defaultReplayWords = null;
   var defaultReplayIdx = 0;
   var lastDefaultWords = [];
+  var defaultNeedCap = true;
+  var defaultQuoteOpen = false;
+  var defaultWordCount = 0;
+  var defaultUiCache = {
+    modBtns: null, tierBtns: null, timeBtns: null,
+    badgeHidden: null, badgeText: '', badgeUrgent: null,
+    statusText: '', tier: '', sec: -1, punct: null, num: null
+  };
+  var EN_CONTRACTIONS = {
+    dont: "don't", doesnt: "doesn't", didnt: "didn't", cant: "can't",
+    wont: "won't", isnt: "isn't", arent: "aren't", wasnt: "wasn't",
+    werent: "weren't", havent: "haven't", hasnt: "hasn't", hadnt: "hadn't",
+    wouldnt: "wouldn't", couldnt: "couldn't", shouldnt: "shouldn't",
+    im: "I'm", ive: "I've", id: "I'd", ill: "I'll",
+    youre: "you're", youve: "you've", youre: "you're",
+    theyre: "they're", weve: "we've",
+    its: "it's", thats: "that's", whats: "what's", theres: "there's"
+  };
+  var NE_DIGITS = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+  var NE_COMMON_NUMS = ['१०', '२०', '२५', '५०', '७५', '१००', '२००', '५००', '१०००', '२०८०', '२०८१', '२०८२', '२०८३'];
+
+  function toNepaliDigits(numStr) {
+    var out = '';
+    for (var i = 0; i < numStr.length; i++) {
+      var code = numStr.charCodeAt(i);
+      out += (code >= 48 && code <= 57) ? NE_DIGITS[code - 48] : numStr.charAt(i);
+    }
+    return out;
+  }
+
+  function defaultPunctuation() {
+    return !!(state && state.settings && state.settings.defaultPunctuation);
+  }
+
+  function defaultNumbers() {
+    return !!(state && state.settings && state.settings.defaultNumbers);
+  }
+
+  function defaultModTags() {
+    var tags = [];
+    if (defaultPunctuation()) tags.push('punct');
+    if (defaultNumbers()) tags.push('num');
+    return tags;
+  }
+
+  function makeEnglishNumber(withPunct) {
+    var r = Math.random();
+    var token;
+    if (r < 0.25) {
+      token = String(1950 + Math.floor(Math.random() * 80));
+    } else if (r < 0.55) {
+      token = String(10 + Math.floor(Math.random() * 990));
+    } else if (r < 0.78) {
+      token = String(Math.floor(Math.random() * 99));
+    } else {
+      token = String(1 + Math.floor(Math.random() * 99)) + '.' + String(Math.floor(Math.random() * 99));
+    }
+    if (withPunct && Math.random() < 0.28) {
+      var p = Math.random();
+      if (p < 0.4 && token.indexOf('.') === -1 && token.length <= 2) token += '%';
+      else if (p < 0.7) token += ',';
+      else token += '.';
+    }
+    return token;
+  }
+
+  function makeNepaliNumber(withPunct) {
+    var token;
+    var r = Math.random();
+    if (r < 0.35) {
+      token = NE_COMMON_NUMS[Math.floor(Math.random() * NE_COMMON_NUMS.length)];
+    } else if (r < 0.7) {
+      token = toNepaliDigits(String(1 + Math.floor(Math.random() * 999)));
+    } else {
+      token = toNepaliDigits(String(2070 + Math.floor(Math.random() * 15)));
+    }
+    if (withPunct && Math.random() < 0.24) {
+      token += Math.random() < 0.55 ? ',' : '।';
+    }
+    return token;
+  }
+
+  function applyEnglishPunct(word) {
+    if (!word) return word;
+    var lower = word.toLowerCase();
+    if (EN_CONTRACTIONS[lower] && Math.random() < 0.65) {
+      word = EN_CONTRACTIONS[lower];
+    } else if (lower === 'i') {
+      word = 'I';
+    }
+    if (defaultNeedCap) {
+      word = word.charAt(0).toUpperCase() + word.slice(1);
+      defaultNeedCap = false;
+    }
+    var r = Math.random();
+    if (!defaultQuoteOpen && r < 0.045) {
+      word = '"' + word;
+      defaultQuoteOpen = true;
+    } else if (defaultQuoteOpen && r < 0.24) {
+      word = word + '"';
+      defaultQuoteOpen = false;
+    } else if (r >= 0.045 && r < 0.08) {
+      word = '(' + word + ')';
+    }
+    var tail = Math.random();
+    if (tail < 0.14) {
+      word += '.';
+      defaultNeedCap = true;
+    } else if (tail < 0.26) {
+      word += ',';
+    } else if (tail < 0.31) {
+      word += '?';
+      defaultNeedCap = true;
+    } else if (tail < 0.35) {
+      word += '!';
+      defaultNeedCap = true;
+    } else if (tail < 0.385) {
+      word += ';';
+    } else if (tail < 0.415) {
+      word += ':';
+    } else if (tail < 0.44 && word.charAt(word.length - 1) !== '"' && word.charAt(word.length - 1) !== ')') {
+      word += '-';
+    }
+    return word;
+  }
+
+  function applyNepaliPunct(word) {
+    if (!word) return word;
+    /* Only punctuation guaranteed typeable on BOTH Nepali Traditional and
+       Romanized layouts: danda (।), comma (,), and question mark (?). */
+    var r = Math.random();
+    if (r < 0.16) word += '।';
+    else if (r < 0.29) word += ',';
+    else if (r < 0.35) word += '?';
+    return word;
+  }
 
   function isExam() {
     return state.settings.mode === 'psc';
@@ -1018,6 +1162,16 @@
     if (defaultReplayWords && defaultReplayIdx < defaultReplayWords.length) {
       return defaultReplayWords[defaultReplayIdx++];
     }
+    var eng = isEnglish();
+    var usePunct = defaultPunctuation();
+    var useNum = defaultNumbers();
+    defaultWordCount++;
+    /* Avoid opening on a raw number as the very first token when possible. */
+    if (useNum && defaultWordCount > 1 && Math.random() < 0.18) {
+      var numTok = eng ? makeEnglishNumber(usePunct) : makeNepaliNumber(usePunct);
+      if (eng && numTok.charAt(numTok.length - 1) === '.') defaultNeedCap = true;
+      return numTok;
+    }
     var pool = defaultWordPool();
     if (!pool.length) return '';
     var w = pool[Math.floor(Math.random() * pool.length)];
@@ -1026,6 +1180,9 @@
     }
     recentDefaultWords.push(w);
     if (recentDefaultWords.length > 8) recentDefaultWords.shift();
+    if (usePunct) {
+      w = eng ? applyEnglishPunct(w) : applyNepaliPunct(w);
+    }
     return w;
   }
 
@@ -1093,41 +1250,78 @@
   function syncDefaultUI() {
     var tier = defaultTier();
     var sec = defaultTimeSeconds();
+    var usePunct = defaultPunctuation();
+    var useNum = defaultNumbers();
     var running = isDefault() && sec > 0 && defaultTest.started && !defaultTest.finished;
     var remMs = running ? Math.max(0, defaultTest.deadline - performance.now()) : sec * 1000;
     if (el.defaultTimeBadge) {
-      el.defaultTimeBadge.hidden = sec === 0;
-      if (sec > 0) {
-        el.defaultTimeBadge.textContent = formatClock(remMs);
-        el.defaultTimeBadge.classList.toggle('urgent', running && remMs <= 10000);
+      var hideBadge = sec === 0;
+      if (defaultUiCache.badgeHidden !== hideBadge) {
+        el.defaultTimeBadge.hidden = hideBadge;
+        defaultUiCache.badgeHidden = hideBadge;
+      }
+      if (!hideBadge) {
+        var clockStr = formatClock(remMs);
+        if (defaultUiCache.badgeText !== clockStr) {
+          el.defaultTimeBadge.textContent = clockStr;
+          defaultUiCache.badgeText = clockStr;
+        }
+        var isUrgent = running && remMs <= 10000;
+        if (defaultUiCache.badgeUrgent !== isUrgent) {
+          el.defaultTimeBadge.classList.toggle('urgent', isUrgent);
+          defaultUiCache.badgeUrgent = isUrgent;
+        }
       }
     }
     if (el.defaultStatus) {
       var langLabel = isEnglish() ? 'English' : 'Nepali';
       var tierLabel = tier === 'normal' ? langLabel : (tier + ' ' + langLabel);
-      el.defaultStatus.textContent = running
-        ? tierLabel
-        : tierLabel + (sec > 0 ? ' · starts on first key' : ' · endless');
+      var modTags = defaultModTags();
+      var fullLabel = modTags.length ? (tierLabel + ' · ' + modTags.join(' + ')) : tierLabel;
+      var statusText = running
+        ? fullLabel
+        : fullLabel + (sec > 0 ? (modTags.length ? '' : ' · starts on first key') : ' · endless');
+      if (defaultUiCache.statusText !== statusText) {
+        el.defaultStatus.textContent = statusText;
+        defaultUiCache.statusText = statusText;
+      }
     }
-    if (el.defaultTierSeg) {
-      Array.prototype.forEach.call(
-        el.defaultTierSeg.querySelectorAll('button[data-default-tier]'),
-        function (btn) {
-          var on = btn.dataset.defaultTier === tier;
-          btn.classList.toggle('active', on);
-          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        }
-      );
+    if (el.defaultModSeg && (defaultUiCache.punct !== usePunct || defaultUiCache.num !== useNum)) {
+      if (!defaultUiCache.modBtns) {
+        defaultUiCache.modBtns = el.defaultModSeg.querySelectorAll('button[data-default-mod]');
+      }
+      for (var mi = 0; mi < defaultUiCache.modBtns.length; mi++) {
+        var mBtn = defaultUiCache.modBtns[mi];
+        var mOn = mBtn.dataset.defaultMod === 'punct' ? usePunct : useNum;
+        mBtn.classList.toggle('active', mOn);
+        mBtn.setAttribute('aria-pressed', mOn ? 'true' : 'false');
+      }
+      defaultUiCache.punct = usePunct;
+      defaultUiCache.num = useNum;
     }
-    if (el.defaultTimeSeg) {
-      Array.prototype.forEach.call(
-        el.defaultTimeSeg.querySelectorAll('button[data-default-sec]'),
-        function (btn) {
-          var on = Number(btn.dataset.defaultSec) === sec;
-          btn.classList.toggle('active', on);
-          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        }
-      );
+    if (el.defaultTierSeg && defaultUiCache.tier !== tier) {
+      if (!defaultUiCache.tierBtns) {
+        defaultUiCache.tierBtns = el.defaultTierSeg.querySelectorAll('button[data-default-tier]');
+      }
+      for (var ti = 0; ti < defaultUiCache.tierBtns.length; ti++) {
+        var tBtn = defaultUiCache.tierBtns[ti];
+        var tOn = tBtn.dataset.defaultTier === tier;
+        tBtn.classList.toggle('active', tOn);
+        tBtn.setAttribute('aria-pressed', tOn ? 'true' : 'false');
+      }
+      defaultUiCache.tier = tier;
+    }
+    if (el.defaultTimeSeg && defaultUiCache.sec !== sec) {
+      if (!defaultUiCache.timeBtns) {
+        defaultUiCache.timeBtns = el.defaultTimeSeg.querySelectorAll('button[data-default-sec]');
+      }
+      for (var di = 0; di < defaultUiCache.timeBtns.length; di++) {
+        var dBtn = defaultUiCache.timeBtns[di];
+        var dOn = Number(dBtn.dataset.defaultSec) === sec;
+        dBtn.classList.toggle('active', dOn);
+        dBtn.setAttribute('aria-pressed', dOn ? 'true' : 'false');
+      }
+      defaultUiCache.sec = sec;
     }
   }
 
@@ -1175,7 +1369,9 @@
     if (el.classicModal) {
       el.classicWpm.textContent = s.wpm.toFixed(1);
       if (el.classicBadge) {
-        el.classicBadge.textContent = tier === 'normal' ? langShort : (tier.toUpperCase() + ' · ' + langShort);
+        var modTagsB = defaultModTags();
+        var baseBadge = tier === 'normal' ? langShort : (tier.toUpperCase() + ' · ' + langShort);
+        el.classicBadge.textContent = modTagsB.length ? (baseBadge + ' · ' + modTagsB.join('+')) : baseBadge;
       }
       el.classicRaw.textContent = gross.toFixed(1);
       el.classicAcc.textContent = (acc * 100).toFixed(1) + '%';
@@ -1186,6 +1382,8 @@
       if (el.classicMeta) {
         var durLbl = defaultTimeSeconds() > 0 ? formatShortTime(defaultTimeSeconds()) : 'Endless';
         var tierMeta = tier === 'normal' ? langLabel : (tier + ' ' + langLabel);
+        var modTagsM = defaultModTags();
+        if (modTagsM.length) tierMeta += ' (' + modTagsM.join(' + ') + ')';
         el.classicMeta.textContent = durLbl + ' · ' + tierMeta + ' · ' +
           s.keys + ' keystrokes · ' + (session.wrongKeys || 0) + ' errors';
       }
@@ -1204,6 +1402,9 @@
     hideCustomDoneModal();
     recentDefaultWords = [];
     defaultSessionWords = [];
+    defaultNeedCap = true;
+    defaultQuoteOpen = false;
+    defaultWordCount = 0;
     if (replay && lastDefaultWords.length) {
       defaultReplayWords = lastDefaultWords.slice();
       defaultReplayIdx = 0;
@@ -1238,6 +1439,20 @@
     var s = Number(sec);
     if (DEFAULT_TIME_STEPS.indexOf(s) === -1) return;
     state.settings.defaultSeconds = s;
+    scheduleSave();
+    if (isDefault()) resetDefault();
+    else syncDefaultUI();
+  }
+
+  function setDefaultMod(mod) {
+    if (mod === 'punct') {
+      state.settings.defaultPunctuation = !defaultPunctuation();
+    } else if (mod === 'num') {
+      state.settings.defaultNumbers = !defaultNumbers();
+    } else {
+      return;
+    }
+    recentDefaultWords = [];
     scheduleSave();
     if (isDefault()) resetDefault();
     else syncDefaultUI();
@@ -1762,6 +1977,8 @@
   var measureCtx = null;
   var measureNode = null;
   var measureCache = {};
+  var measureCacheCount = 0;
+  var MEASURE_CACHE_LIMIT = 2500;
   var measureFontSynced = false;
 
   function syncMeasureFont() {
@@ -1834,12 +2051,18 @@
       }
     }
 
+    if (measureCacheCount >= MEASURE_CACHE_LIMIT) {
+      measureCache = {};
+      measureCacheCount = 0;
+    }
     measureCache[text] = width;
+    measureCacheCount++;
     return width;
   }
 
   function clearMeasureCache() {
     measureCache = {};
+    measureCacheCount = 0;
     measureFontSynced = false;
     canvasFontCached = '';
   }
@@ -4155,8 +4378,10 @@
       if (el.accStat.title !== accTitle) el.accStat.title = accTitle;
     }
 
-    updateInlineInsights(s);
-    updateAccuracyStatus();
+    if (!isDefault()) {
+      updateInlineInsights(s);
+      updateAccuracyStatus();
+    }
     updateDailyGoalUI();
 
     if (examMode) {
@@ -4271,6 +4496,17 @@
       el.profileTagHint.textContent = slug
         ? ('backup tag: neplit-' + slug + '-…')
         : 'Add a name to label your backups';
+    }
+    if (el.railProfileBtn) {
+      el.railProfileBtn.hidden = !name;
+      if (name) {
+        if (el.railProfileGreet) el.railProfileGreet.textContent = greet;
+        if (el.railProfileAvatar) {
+          el.railProfileAvatar.textContent = Array.from(name)[0].toUpperCase();
+        }
+        if (el.railProfileName) el.railProfileName.textContent = name;
+        el.railProfileBtn.title = greet + ', ' + name + ' — open Settings';
+      }
     }
   }
 
@@ -10416,6 +10652,14 @@
   }, true);
 
   el.customPasteBtn.addEventListener('click', openCustomModal);
+  if (el.defaultModSeg) {
+    el.defaultModSeg.addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-default-mod]');
+      if (!btn) return;
+      setDefaultMod(btn.dataset.defaultMod);
+      returnCaptureFocusOnPointerClick(e);
+    });
+  }
   if (el.defaultTierSeg) {
     el.defaultTierSeg.addEventListener('click', function (e) {
       var btn = e.target.closest('button[data-default-tier]');
@@ -10610,6 +10854,16 @@
   if (el.exportProgressBtn) el.exportProgressBtn.addEventListener('click', exportProgressJSON);
   if (el.shareProgressBtn) el.shareProgressBtn.addEventListener('click', shareProgressJSON);
   if (el.openBackupFolderBtn) el.openBackupFolderBtn.addEventListener('click', openBackupFolder);
+  if (el.railProfileBtn) {
+    el.railProfileBtn.addEventListener('click', function () {
+      if (el.settingsPop.hidden) openSettings();
+      if (el.userNameInput) {
+        setTimeout(function () {
+          try { el.userNameInput.focus(); } catch (err) {}
+        }, 30);
+      }
+    });
+  }
   if (el.userNameInput) {
     el.userNameInput.addEventListener('input', function () {
       state.settings.userName = String(el.userNameInput.value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
