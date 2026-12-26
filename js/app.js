@@ -328,7 +328,11 @@
    'classicConsistency', 'classicBackspaces', 'classicKeys', 'classicTime',
    'classicNewTest', 'classicRetry', 'classicAdaptive', 'classicMeta',
    'defaultBar', 'defaultTimeBadge', 'defaultStatus', 'defaultModSeg', 'defaultTierSeg', 'defaultTimeSeg',
-   'railProfileBtn', 'railProfileGreet', 'railProfileAvatar', 'railProfileName'
+   'railProfileBtn', 'railProfileGreet', 'railProfileAvatar', 'railProfileName',
+   'profilePop', 'closeProfilePop', 'profilePopAvatar', 'profilePopGreeting', 'profilePopSub',
+   'profileNameInput', 'profileStatSessions', 'profileStatBest', 'profileStatStreak',
+   'profileHistoryCount', 'profileHistoryList', 'profileHistoryEmpty',
+   'profileOpenInsightsBtn', 'profileOpenSettingsBtn'
   ].forEach(function (id) { el[id] = document.getElementById(id); });
 
   /* ---------------------------------------------------------------- state */
@@ -2617,9 +2621,9 @@
      getBoundingClientRect relative to #textWindow (immune to filter:blur
      creating an offsetParent on unfocused .line elements), so moving the
      GPU-composited smooth caret during typing does zero layout reads. */
-  function measureLineCoords(fromLineIdx) {
+  function measureLineCoords(fromLineIdx, cachedWinRect) {
     if (!session || !session.lines || !el.textWindow) return;
-    var winRect = el.textWindow.getBoundingClientRect();
+    var winRect = cachedWinRect || el.textWindow.getBoundingClientRect();
     var lines = session.lines;
     var startLi = typeof fromLineIdx === 'number' ? fromLineIdx : 0;
     for (var li = startLi; li < lines.length; li++) {
@@ -2641,10 +2645,26 @@
   }
 
   var caretAnim = {
-    raf: 0, lastTs: 0, active: false,
-    x: 0, y: 0, w: 0, h: 0,
-    tx: 0, ty: 0, tw: 0, th: 0
+    active: false,
+    paintedStyle: '',
+    lastH: -1,
+    edges: null,
+    instantRaf: 0
   };
+
+  function ensureCaretEdges(caret) {
+    if (caretAnim.edges) return caretAnim.edges;
+    var names = ['sc-t', 'sc-b', 'sc-l', 'sc-r'];
+    var edges = {};
+    for (var i = 0; i < names.length; i++) {
+      var sp = document.createElement('span');
+      sp.className = 'sc-edge ' + names[i];
+      caret.appendChild(sp);
+      edges[names[i]] = sp;
+    }
+    caretAnim.edges = edges;
+    return edges;
+  }
 
   function currentCaretStyle() {
     var s = state && state.settings && state.settings.caretStyle;
@@ -2683,76 +2703,58 @@
   }
 
   var caretIdleTimer = 0;
+  var caretIdleUntil = 0;
+
+  function checkCaretIdle() {
+    var rem = caretIdleUntil - performance.now();
+    if (rem > 10) {
+      caretIdleTimer = setTimeout(checkCaretIdle, rem);
+      return;
+    }
+    caretIdleTimer = 0;
+    if (el.smoothCaret) el.smoothCaret.classList.remove('typing-active');
+  }
 
   function markCaretTypingActive() {
     var caret = el.smoothCaret;
     if (!caret) return;
+    caretIdleUntil = performance.now() + 550;
     if (!caret.classList.contains('typing-active')) caret.classList.add('typing-active');
-    if (caretIdleTimer) clearTimeout(caretIdleTimer);
-    caretIdleTimer = setTimeout(function () {
-      caretIdleTimer = 0;
-      if (el.smoothCaret) el.smoothCaret.classList.remove('typing-active');
-    }, 550);
+    if (!caretIdleTimer) caretIdleTimer = setTimeout(checkCaretIdle, 560);
   }
 
-  function paintCaretFrame(style) {
+  function paintCaretTarget(t, style) {
     var caret = el.smoothCaret;
     if (!caret) return;
     if (caretAnim.paintedStyle !== style) {
       caretAnim.paintedStyle = style;
-      if (style !== 'outline') {
-        caret.style.width = '';
-        caret.style.height = '';
-      }
+      caretAnim.lastH = -1;
     }
     if (style === 'line') {
-      caret.style.transform = 'translate3d(' + caretAnim.x.toFixed(2) + 'px,' +
-        caretAnim.y.toFixed(2) + 'px,0) scaleY(' + caretAnim.h.toFixed(2) + ')';
+      var hPx = Math.round(t.h);
+      if (caretAnim.lastH !== hPx) {
+        caretAnim.lastH = hPx;
+        caret.style.setProperty('--caret-h', hPx + 'px');
+      }
+      caret.style.transform = 'translate3d(' + t.x.toFixed(1) + 'px,' +
+        t.y.toFixed(1) + 'px,0)';
     } else if (style === 'block') {
-      caret.style.transform = 'translate3d(' + caretAnim.x.toFixed(2) + 'px,' +
-        caretAnim.y.toFixed(2) + 'px,0) scale(' + caretAnim.w.toFixed(2) + ',' +
-        caretAnim.h.toFixed(2) + ')';
+      caret.style.transform = 'translate3d(' + t.x.toFixed(1) + 'px,' +
+        t.y.toFixed(1) + 'px,0) scale(' + (t.w / 100).toFixed(4) + ',' +
+        (t.h / 100).toFixed(4) + ')';
     } else if (style === 'outline') {
-      caret.style.width = caretAnim.w.toFixed(2) + 'px';
-      caret.style.height = caretAnim.h.toFixed(2) + 'px';
-      caret.style.transform = 'translate3d(' + caretAnim.x.toFixed(2) + 'px,' +
-        caretAnim.y.toFixed(2) + 'px,0)';
+      var edges = ensureCaretEdges(caret);
+      var sx = (t.w / 100).toFixed(4);
+      var sy = (t.h / 100).toFixed(4);
+      caret.style.transform = 'translate3d(' + t.x.toFixed(1) + 'px,' +
+        t.y.toFixed(1) + 'px,0)';
+      edges['sc-t'].style.transform = 'translate3d(0,0,0) scaleX(' + sx + ')';
+      edges['sc-b'].style.transform = 'translate3d(0,' + (t.h - 1.5).toFixed(1) + 'px,0) scaleX(' + sx + ')';
+      edges['sc-l'].style.transform = 'translate3d(0,0,0) scaleY(' + sy + ')';
+      edges['sc-r'].style.transform = 'translate3d(' + (t.w - 1.5).toFixed(1) + 'px,0,0) scaleY(' + sy + ')';
     } else {
-      caret.style.transform = 'translate3d(' + caretAnim.x.toFixed(2) + 'px,' +
-        caretAnim.y.toFixed(2) + 'px,0) scaleX(' + caretAnim.w.toFixed(2) + ')';
-    }
-  }
-
-  function stepCaretAnim(ts) {
-    caretAnim.raf = 0;
-    var style = currentCaretStyle();
-    if (style === 'off' || !el.smoothCaret) return;
-    var dt = caretAnim.lastTs ? Math.min(48, Math.max(1, ts - caretAnim.lastTs)) : 16.67;
-    caretAnim.lastTs = ts;
-    /* Frame-rate-independent exponential smoothing (tau = 32ms):
-       velvety Monkeytype-style glide with continuous momentum across rapid
-       keystrokes (~39% on frame 1 at 60Hz, ~95% settled in 96ms). */
-    var alpha = 1 - Math.exp(-dt / 32);
-    caretAnim.x += (caretAnim.tx - caretAnim.x) * alpha;
-    caretAnim.y += (caretAnim.ty - caretAnim.y) * alpha;
-    caretAnim.w += (caretAnim.tw - caretAnim.w) * alpha;
-    caretAnim.h += (caretAnim.th - caretAnim.h) * alpha;
-
-    var done = Math.abs(caretAnim.tx - caretAnim.x) < 0.1 &&
-      Math.abs(caretAnim.ty - caretAnim.y) < 0.1 &&
-      Math.abs(caretAnim.tw - caretAnim.w) < 0.1 &&
-      Math.abs(caretAnim.th - caretAnim.h) < 0.1;
-    if (done) {
-      caretAnim.x = caretAnim.tx;
-      caretAnim.y = caretAnim.ty;
-      caretAnim.w = caretAnim.tw;
-      caretAnim.h = caretAnim.th;
-    }
-    paintCaretFrame(style);
-    if (!done) {
-      caretAnim.raf = requestAnimationFrame(stepCaretAnim);
-    } else {
-      caretAnim.lastTs = 0;
+      caret.style.transform = 'translate3d(' + t.x.toFixed(1) + 'px,' +
+        t.y.toFixed(1) + 'px,0) scaleX(' + (t.w / 100).toFixed(4) + ')';
     }
   }
 
@@ -2766,13 +2768,11 @@
     var style = currentCaretStyle();
     if (caret.dataset.style !== style) caret.dataset.style = style;
     if (style === 'off') {
-      if (caretAnim.raf) { cancelAnimationFrame(caretAnim.raf); caretAnim.raf = 0; }
       caret.classList.remove('visible', 'flash-error');
       return;
     }
     var cl = currentCluster();
     if (!cl || !cl._el) {
-      if (caretAnim.raf) { cancelAnimationFrame(caretAnim.raf); caretAnim.raf = 0; }
       caret.classList.remove('visible', 'flash-error');
       return;
     }
@@ -2780,27 +2780,24 @@
     if (cl._cx == null) return;
 
     var t = caretTargetFor(cl, style);
-    caretAnim.tx = t.x;
-    caretAnim.ty = t.y;
-    caretAnim.tw = t.w;
-    caretAnim.th = t.h;
-
     var reducedMotion = !!(reducedMotionMql && reducedMotionMql.matches);
-    if (instant || !caretAnim.active || reducedMotion) {
-      if (caretAnim.raf) { cancelAnimationFrame(caretAnim.raf); caretAnim.raf = 0; }
-      caretAnim.lastTs = 0;
-      caretAnim.active = true;
-      caretAnim.x = t.x;
-      caretAnim.y = t.y;
-      caretAnim.w = t.w;
-      caretAnim.h = t.h;
-      paintCaretFrame(style);
-    } else if (!caretAnim.raf) {
-      caretAnim.lastTs = 0;
-      caretAnim.raf = requestAnimationFrame(stepCaretAnim);
-    }
+    var snap = instant || !caretAnim.active || reducedMotion;
 
-    if (!instant) markCaretTypingActive();
+    if (snap) {
+      caretAnim.active = true;
+      caret.classList.add('instant');
+      paintCaretTarget(t, style);
+      if (caretAnim.instantRaf) cancelAnimationFrame(caretAnim.instantRaf);
+      caretAnim.instantRaf = requestAnimationFrame(function () {
+        caretAnim.instantRaf = requestAnimationFrame(function () {
+          caretAnim.instantRaf = 0;
+          if (el.smoothCaret) el.smoothCaret.classList.remove('instant');
+        });
+      });
+    } else {
+      paintCaretTarget(t, style);
+      markCaretTypingActive();
+    }
     if (!caret.classList.contains('visible')) caret.classList.add('visible');
   }
 
@@ -2948,7 +2945,7 @@
             for (var k = 0; k < syLine.length; k++) syLine[k]._cy += dy;
           }
         }
-        measureLineCoords(2);
+        measureLineCoords(2, wRect);
         renderedLinesRef = lines.slice();
         lastRenderedActiveLine = active;
         lastRenderedClusterIndex = ciNow;
@@ -3202,7 +3199,7 @@
     if (el.currentProgress) el.currentProgress.hidden = !isAdaptive;
     if (el.currentProgressFill && isAdaptive) {
       var lvl = progCh ? charLevel(progCh).cls : 'locked';
-      el.currentProgressFill.style.width = String(cPct) + '%';
+      el.currentProgressFill.style.transform = 'scaleX(' + (cPct / 100).toFixed(4) + ')';
       el.currentProgressFill.className = 'current-progress-fill' +
         (lvl === 'locked' ? '' : ' ' + lvl);
       if (el.currentProgress) {
@@ -4087,6 +4084,7 @@
     if (!Array.isArray(state.history)) state.history = [];
     state.history.push(clean);
     if (state.history.length > 500) state.history = state.history.slice(-500);
+    if (el.profilePop && !el.profilePop.hidden) renderProfileHistory();
     scheduleSave();
   }
 
@@ -4162,12 +4160,12 @@
     var goal = dailyGoalMinutes();
     var mins = (state.daily && state.daily[todayKey()]) || 0;
     var text = formatMinutes(mins) + ' / ' + goal + ' minutes';
-    var pct = Math.round(Math.max(0, Math.min(100, (mins / goal) * 100)) * 10) / 10;
+    var pct = Math.round(Math.max(0, Math.min(100, (mins / goal) * 100)) * 2) / 2;
     var sig = text + '|' + pct;
     if (sig === lastDailyGoalSig) return;
     lastDailyGoalSig = sig;
     if (el.dailyGoalFill) {
-      el.dailyGoalFill.style.width = String(pct) + '%';
+      el.dailyGoalFill.style.transform = 'scaleX(' + (pct / 100).toFixed(4) + ')';
     }
     if (el.dailyGoalText) {
       el.dailyGoalText.textContent = text;
@@ -4474,40 +4472,223 @@
     return 'Good night';
   }
 
+  var USER_ICON_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+    '<circle cx="12" cy="8.5" r="3.5"></circle>' +
+    '<path d="M5 19.5c1.5-3.3 4.2-5 7-5s5.5 1.7 7 5"></path></svg>';
+
+  function setAvatarContent(node, name) {
+    if (!node) return;
+    if (name) {
+      node.textContent = Array.from(name)[0].toUpperCase();
+    } else {
+      node.innerHTML = USER_ICON_SVG;
+    }
+  }
+
   function updateProfileUI() {
     var name = (state && state.settings && typeof state.settings.userName === 'string')
       ? state.settings.userName.trim() : '';
     var greet = greetingForHour(new Date().getHours());
+    var slug = slugifyUserName(name);
+    var tagText = slug ? ('backup tag: neplit-' + slug + '-…') : 'Add a name to label your backups';
+
     if (el.profileGreeting) {
       el.profileGreeting.textContent = name ? (greet + ', ' + name) : greet;
     }
-    if (el.profileAvatar) {
-      if (name) {
-        el.profileAvatar.textContent = Array.from(name)[0].toUpperCase();
-      } else {
-        el.profileAvatar.innerHTML =
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
-          '<circle cx="12" cy="8.5" r="3.5"></circle>' +
-          '<path d="M5 19.5c1.5-3.3 4.2-5 7-5s5.5 1.7 7 5"></path></svg>';
-      }
-    }
+    setAvatarContent(el.profileAvatar, name);
     if (el.profileTagHint) {
-      var slug = slugifyUserName(name);
-      el.profileTagHint.textContent = slug
-        ? ('backup tag: neplit-' + slug + '-…')
-        : 'Add a name to label your backups';
+      el.profileTagHint.textContent = tagText;
     }
+
     if (el.railProfileBtn) {
-      el.railProfileBtn.hidden = !name;
-      if (name) {
-        if (el.railProfileGreet) el.railProfileGreet.textContent = greet;
-        if (el.railProfileAvatar) {
-          el.railProfileAvatar.textContent = Array.from(name)[0].toUpperCase();
-        }
-        if (el.railProfileName) el.railProfileName.textContent = name;
-        el.railProfileBtn.title = greet + ', ' + name + ' — open Settings';
+      el.railProfileBtn.hidden = false;
+      setAvatarContent(el.railProfileAvatar, name);
+      if (el.railProfileName) el.railProfileName.textContent = name || 'Profile';
+      if (el.railProfileGreet) el.railProfileGreet.textContent = name ? greet : 'Recent history';
+      el.railProfileBtn.title = name
+        ? (greet + ', ' + name + ' — profile & recent history')
+        : 'Profile & recent typing history';
+    }
+
+    if (el.profilePopGreeting) {
+      el.profilePopGreeting.textContent = name ? (greet + ', ' + name) : greet;
+    }
+    setAvatarContent(el.profilePopAvatar, name);
+    if (el.profilePopSub) {
+      el.profilePopSub.textContent = slug ? ('neplit-' + slug + '-…') : 'Recent typing activity';
+    }
+    if (el.profileNameInput && document.activeElement !== el.profileNameInput) {
+      el.profileNameInput.value = name;
+    }
+  }
+
+  function formatHistoryWhen(ts) {
+    var t = Number(ts) || 0;
+    if (!t) return '—';
+    var now = Date.now();
+    var diffSec = Math.max(0, Math.round((now - t) / 1000));
+    if (diffSec < 60) return 'Just now';
+    if (diffSec < 3600) return Math.floor(diffSec / 60) + 'm ago';
+    var d = new Date(t);
+    var today = new Date(now);
+    var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+    var timeStr = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    if (d.toDateString() === today.toDateString()) {
+      return 'Today ' + timeStr;
+    }
+    var yesterday = new Date(now - 86400000);
+    if (d.toDateString() === yesterday.toDateString()) {
+      return 'Yesterday ' + timeStr;
+    }
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return months[d.getMonth()] + ' ' + d.getDate() + ', ' + timeStr;
+  }
+
+  function formatHistoryDuration(sec) {
+    var s = Math.max(0, Math.round(Number(sec) || 0));
+    if (s < 60) return s + 's';
+    var m = Math.floor(s / 60);
+    var rem = s % 60;
+    return rem ? (m + 'm ' + rem + 's') : (m + 'm');
+  }
+
+  function historyModeLabel(code) {
+    if (code === 'p') return 'PSC Exam';
+    if (code === 'c') return 'Custom';
+    return 'Practice';
+  }
+
+  function historyLayoutLabel(code) {
+    if (code === 't') return 'Traditional';
+    if (code === 'e') return 'English';
+    return 'Romanized';
+  }
+
+  function renderProfileHistory() {
+    var hist = Array.isArray(state && state.history) ? state.history : [];
+    var bestWpm = 0;
+    for (var i = 0; i < hist.length; i++) {
+      var w = Number(hist[i] && hist[i].w) || 0;
+      if (w > bestWpm) bestWpm = w;
+    }
+    if (state && state.best && Number(state.best.wpm) > bestWpm) {
+      bestWpm = Number(state.best.wpm);
+    }
+    var streak = (typeof streakDays === 'function') ? streakDays() : 0;
+
+    if (el.profileStatSessions) el.profileStatSessions.textContent = String(hist.length);
+    if (el.profileStatBest) el.profileStatBest.textContent = bestWpm > 0 ? bestWpm.toFixed(1) : '—';
+    if (el.profileStatStreak) el.profileStatStreak.textContent = streak + 'd';
+
+    var list = el.profileHistoryList;
+    var empty = el.profileHistoryEmpty;
+    var countEl = el.profileHistoryCount;
+    if (!list) return;
+
+    var recent = hist.slice(-10).reverse();
+    if (countEl) {
+      countEl.textContent = hist.length
+        ? ('Last ' + recent.length + ' of ' + hist.length)
+        : '';
+    }
+    list.innerHTML = '';
+    if (!recent.length) {
+      if (empty) empty.hidden = false;
+      list.hidden = true;
+      return;
+    }
+    if (empty) empty.hidden = true;
+    list.hidden = false;
+
+    var frag = document.createDocumentFragment();
+    recent.forEach(function (entry) {
+      var li = document.createElement('li');
+      li.className = 'profile-pop-history-item';
+
+      var left = document.createElement('div');
+      left.className = 'pph-left';
+
+      var modeLine = document.createElement('span');
+      modeLine.className = 'pph-mode';
+      modeLine.textContent = historyModeLabel(entry.m) + ' · ' + historyLayoutLabel(entry.l);
+
+      var whenLine = document.createElement('span');
+      whenLine.className = 'pph-when';
+      whenLine.textContent = formatHistoryWhen(entry.t);
+
+      left.appendChild(modeLine);
+      left.appendChild(whenLine);
+
+      var right = document.createElement('div');
+      right.className = 'pph-right';
+
+      var wpmEl = document.createElement('span');
+      wpmEl.className = 'pph-wpm';
+      var wVal = (Number(entry.w) || 0).toFixed(1);
+      wpmEl.innerHTML = wVal + ' <span>wpm</span>';
+
+      var accNum = Number(entry.a) || 0;
+      var accEl = document.createElement('span');
+      accEl.className = 'pph-acc' + (accNum >= 98 ? ' is-high' : (accNum < 90 ? ' is-low' : ''));
+      accEl.textContent = accNum.toFixed(0) + '%';
+
+      var durEl = document.createElement('span');
+      durEl.className = 'pph-dur';
+      durEl.textContent = formatHistoryDuration(entry.d);
+
+      right.appendChild(wpmEl);
+      right.appendChild(accEl);
+      right.appendChild(durEl);
+
+      li.appendChild(left);
+      li.appendChild(right);
+      frag.appendChild(li);
+    });
+    list.appendChild(frag);
+  }
+
+  function positionProfilePop() {
+    if (!el.profilePop || el.profilePop.hidden || !el.railProfileBtn) return;
+    var rect = el.railProfileBtn.getBoundingClientRect();
+    var w = el.profilePop.offsetWidth || 340;
+    var h = el.profilePop.offsetHeight || 360;
+    var left, top;
+    if (window.innerWidth >= 1024) {
+      left = Math.max(12, Math.min(window.innerWidth - w - 12, rect.left - w - 14));
+      top = Math.max(16, Math.min(window.innerHeight - h - 16, rect.top));
+    } else {
+      var railEl = el.railProfileBtn.closest ? el.railProfileBtn.closest('.rail') : null;
+      var anchorRect = railEl ? railEl.getBoundingClientRect() : rect;
+      left = Math.max(12, Math.min(window.innerWidth - w - 12, rect.left));
+      top = anchorRect.bottom + 8;
+      if (top + h > window.innerHeight - 12) {
+        top = Math.max(12, window.innerHeight - h - 12);
       }
     }
+    el.profilePop.style.left = left + 'px';
+    el.profilePop.style.top = top + 'px';
+  }
+
+  function openProfilePop() {
+    if (!el.profilePop) return;
+    closeSettings();
+    closeSoundPicker();
+    closeThemePicker(false);
+    updateProfileUI();
+    renderProfileHistory();
+    el.profilePop.hidden = false;
+    if (el.railProfileBtn) el.railProfileBtn.setAttribute('aria-expanded', 'true');
+    positionProfilePop();
+    setTimeout(function () {
+      try { if (el.closeProfilePop) el.closeProfilePop.focus(); } catch (e) {}
+    }, 15);
+  }
+
+  function closeProfilePop() {
+    if (!el.profilePop || el.profilePop.hidden) return;
+    el.profilePop.hidden = true;
+    if (el.railProfileBtn) el.railProfileBtn.setAttribute('aria-expanded', 'false');
   }
 
   function buildBackupFilename(dateObj) {
@@ -4572,6 +4753,7 @@
     else newText();
     refreshStrip();
     if (el.insightsModal && !el.insightsModal.hidden) renderInsights();
+    if (el.profilePop && !el.profilePop.hidden) renderProfileHistory();
   }
 
   function folderPayloadString() {
@@ -5005,6 +5187,24 @@
     return node;
   }
 
+  var kbNextRingEl = null;
+  var kbRingSize = 0;
+
+  function measureKeyCoords() {
+    if (!el.keyboard || !kbNextRingEl) return;
+    var kbRect = el.keyboard.getBoundingClientRect();
+    if (!kbRect.width) return;
+    kbRingSize = kbNextRingEl.offsetWidth || 46;
+    var codes = Object.keys(keyEls);
+    for (var i = 0; i < codes.length; i++) {
+      var node = keyEls[codes[i]];
+      if (!node) continue;
+      var r = node.getBoundingClientRect();
+      node._cx = r.left - kbRect.left + r.width * 0.5;
+      node._cy = r.top - kbRect.top + r.height * 0.5;
+    }
+  }
+
   function buildKeyboard() {
     var layout = state.settings.layout;
     lastCapsState = null;
@@ -5028,6 +5228,12 @@
       });
       el.keyboard.appendChild(r);
     });
+
+    kbNextRingEl = document.createElement('div');
+    kbNextRingEl.className = 'kb-next-ring';
+    kbNextRingEl.setAttribute('aria-hidden', 'true');
+    el.keyboard.appendChild(kbNextRingEl);
+    kbRingSize = 0;
 
     el.keyboard.setAttribute('aria-label', layout === 'english'
       ? 'English QWERTY keyboard. The next required key is marked with a circular accent ring.'
@@ -5091,6 +5297,7 @@
       el.kbGrip.setAttribute('aria-valuenow', String(Math.round(desired)));
       el.kbGrip.setAttribute('aria-valuetext', Math.round(effective) + ' pixels wide');
     }
+    kbRingSize = 0;
     syncKeyboardSizeUI();
   }
 
@@ -5676,12 +5883,15 @@
 
   var lastHintSig = '';
 
-  function clearHints() {
+  function clearHints(keepRing) {
     lastHintSig = '';
     for (var i = 0; i < activeHintEls.length; i++) {
       activeHintEls[i].classList.remove('next', 'needs-shift');
     }
     activeHintEls.length = 0;
+    if (!keepRing && kbNextRingEl && kbNextRingEl.classList.contains('visible')) {
+      kbNextRingEl.classList.remove('visible');
+    }
   }
 
   function shiftOf(code) {
@@ -5716,27 +5926,43 @@
 
   function updateHints() {
     if (!state.settings.hints) {
-      clearHints();
+      clearHints(false);
       if (el.keyboard.classList.contains('shift-state')) {
         el.keyboard.classList.remove('shift-state');
       }
       return;
     }
     var hint = nextHint();
+    var hasTarget = !!(hint && hint.code && keyEls[hint.code]);
     var sig = state.settings.layout + '|' + (hint && hint.code ? hint.code : '') +
       '|' + (hint && hint.shift ? '1' : '0') + '|' + (shiftHeld ? '1' : '0');
     if (sig === lastHintSig) return;
-    clearHints();
+    clearHints(hasTarget);
     lastHintSig = sig;
     if (hint && hint.code && keyEls[hint.code]) {
       var targetEl = keyEls[hint.code];
-      targetEl.classList.add('next');
-      activeHintEls.push(targetEl);
+      if (state.settings.layout === 'traditional') {
+        targetEl.classList.add('next');
+        activeHintEls.push(targetEl);
+      }
+      if (kbNextRingEl) {
+        if (!kbRingSize || targetEl._cx == null) measureKeyCoords();
+        if (targetEl._cx != null) {
+          var half = kbRingSize * 0.5;
+          kbNextRingEl.style.transform = 'translate3d(' +
+            (targetEl._cx - half).toFixed(1) + 'px,' +
+            (targetEl._cy - half).toFixed(1) + 'px,0)';
+          if (!kbNextRingEl.classList.contains('visible')) {
+            kbNextRingEl.classList.add('visible');
+          }
+        }
+      }
       if (hint.shift) {
         /* Romanized mode flips the whole keycap set to the Shift layer,
            so only the Shift key itself needs the extra outline. */
         if (state.settings.layout !== 'romanized') {
           targetEl.classList.add('needs-shift');
+          if (state.settings.layout !== 'traditional') activeHintEls.push(targetEl);
         }
         var sh = keyEls[shiftOf(hint.code)];
         if (sh) {
@@ -6153,6 +6379,11 @@
       return;
     }
 
+    if (el.profilePop && !el.profilePop.hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); closeProfilePop(); }
+      return;
+    }
+
     if (!el.settingsPop.hidden) {
       if (e.key === 'Escape') { e.preventDefault(); closeSettings(); }
       return;
@@ -6316,12 +6547,14 @@
     updatePassageNavUI();
     if (el.textWindow && !(reducedMotionMql && reducedMotionMql.matches)) {
       el.textWindow.classList.remove('passage-swap');
-      void el.textWindow.offsetWidth;
-      el.textWindow.classList.add('passage-swap');
       clearTimeout(passageSwapTimer);
-      passageSwapTimer = setTimeout(function () {
-        if (el.textWindow) el.textWindow.classList.remove('passage-swap');
-      }, 170);
+      requestAnimationFrame(function () {
+        if (!el.textWindow) return;
+        el.textWindow.classList.add('passage-swap');
+        passageSwapTimer = setTimeout(function () {
+          if (el.textWindow) el.textWindow.classList.remove('passage-swap');
+        }, 170);
+      });
     }
     scheduleSave();
   }
@@ -7229,6 +7462,7 @@
   function openCustomModal() {
     if (!el.customModal) return;
     closeSettings();
+    closeProfilePop();
     hideCustomDoneModal();
     customNotice = '';
     var activeItem = findCustomTextById(custom.activeId || state.settings.customActiveId);
@@ -8032,6 +8266,8 @@
 
   function openThemePicker() {
     if (themePicker.open || !el.themeModal) return;
+    closeProfilePop();
+    closeSettings();
     themePicker.open = true;
     themePicker.saved = normalizeTheme(state.settings.theme);
     themePicker.query = '';
@@ -8086,6 +8322,7 @@
       (el.customDoneModal && !el.customDoneModal.hidden) ||
       (el.insightsModal && !el.insightsModal.hidden) ||
       (el.soundModal && !el.soundModal.hidden) ||
+      (el.profilePop && !el.profilePop.hidden) ||
       (el.settingsPop && !el.settingsPop.hidden);
   }
 
@@ -9079,6 +9316,7 @@
   function openInsights() {
     if (!el.insightsModal) return;
     closeSettings();
+    closeProfilePop();
     insFilter.layout = layoutCode(state.settings.layout);
     syncInsightsLayoutFilterUI();
     renderInsights();
@@ -9550,6 +9788,7 @@
   }
 
   function openSettings() {
+    closeProfilePop();
     updateProfileUI();
     el.settingsPop.hidden = false;
     el.settingsBtn.setAttribute('aria-expanded', 'true');
@@ -9864,6 +10103,7 @@
   function openSoundPicker() {
     if (!el.soundModal) return;
     closeSettings();
+    closeProfilePop();
     closeThemePicker(false);
     syncSoundUI();
     el.soundModal.hidden = false;
@@ -10136,9 +10376,14 @@
   });
 
   document.addEventListener('pointerdown', function (e) {
-    if (el.settingsPop.hidden) return;
-    if (el.settingsPop.contains(e.target) || el.settingsBtn.contains(e.target)) return;
-    closeSettings();
+    if (!el.settingsPop.hidden && !el.settingsPop.contains(e.target) && !el.settingsBtn.contains(e.target)) {
+      closeSettings();
+    }
+    if (el.profilePop && !el.profilePop.hidden &&
+        !el.profilePop.contains(e.target) &&
+        (!el.railProfileBtn || !el.railProfileBtn.contains(e.target))) {
+      closeProfilePop();
+    }
   });
 
   var schedulePassageReflow = null;
@@ -10152,13 +10397,19 @@
       applyKeyboardWidth();
       applyKeyboardPosition();
       applyPassagePosition();
+      if (state.settings.hints) {
+        measureKeyCoords();
+        lastHintSig = '';
+        updateHints();
+      }
       positionPopover();
+      positionProfilePop();
       positionThemePalette();
       if (schedulePassageReflow) schedulePassageReflow();
     });
   }
   window.addEventListener('resize', onWindowResize, { passive: true });
-  window.addEventListener('scroll', positionPopover, true);
+  window.addEventListener('scroll', positionPopover, { capture: true, passive: true });
 
   /* Resize grip: pointer events with a mouse fallback, plus keyboard nudges. */
   if (el.kbGrip) {
@@ -10856,23 +11107,62 @@
   if (el.openBackupFolderBtn) el.openBackupFolderBtn.addEventListener('click', openBackupFolder);
   if (el.railProfileBtn) {
     el.railProfileBtn.addEventListener('click', function () {
-      if (el.settingsPop.hidden) openSettings();
-      if (el.userNameInput) {
-        setTimeout(function () {
-          try { el.userNameInput.focus(); } catch (err) {}
-        }, 30);
+      if (el.profilePop && !el.profilePop.hidden) {
+        closeProfilePop();
+      } else {
+        openProfilePop();
       }
+    });
+  }
+  if (el.closeProfilePop) {
+    el.closeProfilePop.addEventListener('click', function () {
+      closeProfilePop();
+      try { el.capture.focus({ preventScroll: true }); } catch (err) {}
+    });
+  }
+  if (el.profileOpenInsightsBtn) {
+    el.profileOpenInsightsBtn.addEventListener('click', function () {
+      closeProfilePop();
+      openInsights();
+    });
+  }
+  if (el.profileOpenSettingsBtn) {
+    el.profileOpenSettingsBtn.addEventListener('click', function () {
+      closeProfilePop();
+      openSettings();
+    });
+  }
+  if (el.profileNameInput) {
+    el.profileNameInput.addEventListener('input', function () {
+      state.settings.userName = String(el.profileNameInput.value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (el.userNameInput && document.activeElement !== el.userNameInput) {
+        el.userNameInput.value = state.settings.userName;
+      }
+      updateProfileUI();
+      scheduleSave();
+    });
+    el.profileNameInput.addEventListener('change', function () {
+      state.settings.userName = String(el.profileNameInput.value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      el.profileNameInput.value = state.settings.userName;
+      if (el.userNameInput) el.userNameInput.value = state.settings.userName;
+      updateProfileUI();
+      saveNow();
+      if (folderSync.available) scheduleFolderSave(true);
     });
   }
   if (el.userNameInput) {
     el.userNameInput.addEventListener('input', function () {
       state.settings.userName = String(el.userNameInput.value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (el.profileNameInput && document.activeElement !== el.profileNameInput) {
+        el.profileNameInput.value = state.settings.userName;
+      }
       updateProfileUI();
       scheduleSave();
     });
     el.userNameInput.addEventListener('change', function () {
       state.settings.userName = String(el.userNameInput.value || '').replace(/\s+/g, ' ').trim().slice(0, 40);
       el.userNameInput.value = state.settings.userName;
+      if (el.profileNameInput) el.profileNameInput.value = state.settings.userName;
       updateProfileUI();
       saveNow();
       if (folderSync.available) scheduleFolderSave(true);
@@ -11128,7 +11418,7 @@
   }
 
   setInterval(function () {
-    if (!session) return;
+    if (!session || document.hidden) return;
     accumulatePracticeTime();
     if (isExam()) {
       if (exam.started && !exam.ended) tickExam();

@@ -189,12 +189,17 @@
       <!-- Keybr-style right rail: profile greeting, practice modes, quick layout switch and tools -->
       <aside class="rail" aria-label="Quick options">
         <button type="button" class="rail-profile" id="railProfileBtn"
-                aria-haspopup="dialog" aria-controls="settingsPop"
-                aria-label="Open profile and settings" title="Profile &amp; Settings" hidden>
-          <span class="rail-profile-greet" id="railProfileGreet">Good day</span>
-          <span class="rail-profile-row">
-            <span class="rail-profile-avatar" id="railProfileAvatar" aria-hidden="true"></span>
-            <span class="rail-profile-name" id="railProfileName"></span>
+                aria-haspopup="dialog" aria-expanded="false" aria-controls="profilePop"
+                aria-label="Open profile and recent typing history" title="Profile &amp; recent history">
+          <span class="rail-profile-avatar" id="railProfileAvatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="8.5" r="3.5"></circle>
+              <path d="M5 19.5c1.5-3.3 4.2-5 7-5s5.5 1.7 7 5"></path>
+            </svg>
+          </span>
+          <span class="rail-profile-text">
+            <span class="rail-profile-name" id="railProfileName">Profile</span>
+            <span class="rail-profile-greet" id="railProfileGreet">Recent history</span>
           </span>
         </button>
 
@@ -639,6 +644,63 @@
       <span>Score <strong id="roundScore">0</strong></span>
       <span>Consistency <strong id="roundConsistency">100</strong>%</span>
     </span>
+  </div>
+
+  <!-- profile popover: greeting, inline name, summary stats & recent typing history -->
+  <div class="profile-pop" id="profilePop" role="dialog" aria-labelledby="profilePopGreeting" hidden>
+    <div class="profile-pop-head">
+      <div class="profile-pop-avatar" id="profilePopAvatar" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+             stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="8.5" r="3.5"></circle>
+          <path d="M5 19.5c1.5-3.3 4.2-5 7-5s5.5 1.7 7 5"></path>
+        </svg>
+      </div>
+      <div class="profile-pop-meta">
+        <div class="profile-pop-greeting" id="profilePopGreeting">Good day</div>
+        <div class="profile-pop-sub" id="profilePopSub">Recent typing activity</div>
+      </div>
+      <button class="icon-btn" id="closeProfilePop" type="button" aria-label="Close profile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="profile-pop-name-row">
+      <input class="profile-pop-input" id="profileNameInput" type="text" maxlength="40"
+             placeholder="Add your name" autocomplete="name" spellcheck="false"
+             aria-label="Profile name">
+    </div>
+
+    <div class="profile-pop-stats" id="profilePopStats" aria-label="Quick summary">
+      <div class="profile-pop-stat">
+        <span class="profile-pop-stat-val" id="profileStatSessions">0</span>
+        <span class="profile-pop-stat-label">Sessions</span>
+      </div>
+      <div class="profile-pop-stat">
+        <span class="profile-pop-stat-val" id="profileStatBest">—</span>
+        <span class="profile-pop-stat-label">Best wpm</span>
+      </div>
+      <div class="profile-pop-stat">
+        <span class="profile-pop-stat-val" id="profileStatStreak">0d</span>
+        <span class="profile-pop-stat-label">Streak</span>
+      </div>
+    </div>
+
+    <div class="profile-pop-history-wrap">
+      <div class="profile-pop-history-head">
+        <span class="profile-pop-section-title">Recent typing history</span>
+        <span class="profile-pop-history-count" id="profileHistoryCount"></span>
+      </div>
+      <ul class="profile-pop-history" id="profileHistoryList" aria-label="Recent typing sessions"></ul>
+      <p class="profile-pop-empty" id="profileHistoryEmpty" hidden>Complete a round or typing test to see your history here.</p>
+    </div>
+
+    <div class="profile-pop-footer">
+      <button type="button" class="profile-pop-link" id="profileOpenInsightsBtn">View full Insights</button>
+      <button type="button" class="profile-pop-link muted" id="profileOpenSettingsBtn">Settings</button>
+    </div>
   </div>
 
   <!-- settings popover -->
