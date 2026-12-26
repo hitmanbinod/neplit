@@ -5747,7 +5747,6 @@ html[data-theme="keybr-paper"] {
   background: var(--accent);
   transform-origin: left center;
   transform: scaleX(0);
-  will-change: transform;
   transition: transform 0.18s var(--ease), background-color 0.18s var(--ease);
 }
 
@@ -5795,7 +5794,6 @@ html[data-theme="keybr-paper"] {
   background: var(--ok, var(--green));
   transform-origin: left center;
   transform: scaleX(0);
-  will-change: transform;
   transition: transform 0.25s var(--ease);
 }
 
@@ -5829,6 +5827,7 @@ html[data-theme="keybr-paper"] {
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
+  contain: layout style;
 }
 
 .round-focus[hidden] { display: none; }
@@ -6241,6 +6240,7 @@ body.passage-moving * { cursor: grabbing !important; }
   overflow: hidden;
   contain: layout style paint;
   isolation: isolate;
+  transform: translateZ(0);
 }
 
 /* Finite adaptive rounds hug their actual 2-line (or occasional 3-line) height
@@ -6389,7 +6389,7 @@ body[data-space-dots="dash"] .g.space::before {
   transform: translate3d(0, 0, 0) scaleX(0);
   will-change: transform, opacity;
   transition:
-    transform 82ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 96ms cubic-bezier(0.2, 0.85, 0.25, 1),
     background-color 70ms ease,
     opacity 110ms ease;
 }
@@ -6423,11 +6423,13 @@ body[data-space-dots="dash"] .g.space::before {
   background: var(--accent);
   transform-origin: 0 0;
   pointer-events: none;
-  will-change: transform;
-  transition: transform 82ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 96ms cubic-bezier(0.2, 0.85, 0.25, 1);
 }
 
-.smooth-caret[data-style="outline"] .sc-edge { display: block; }
+.smooth-caret[data-style="outline"] .sc-edge {
+  display: block;
+  will-change: transform;
+}
 .smooth-caret .sc-t,
 .smooth-caret .sc-b { width: 100px; height: 1.5px; }
 .smooth-caret .sc-l,
@@ -6528,6 +6530,15 @@ body[data-space-dots="dash"] .g.space::before {
 
 .text-window:not(.focused) .activate-overlay.hide,
 .activate-overlay.hide { display: none; }
+
+/* Completed Adaptive round: keep the passage crisp and unblurred so every
+   correct/missed character stays readable while reviewing round stats. */
+.typing.round-complete .text-window .line {
+  filter: none;
+  opacity: 1;
+}
+.typing.round-complete .activate-overlay,
+.typing.round-complete .smooth-caret { display: none; }
 
 /* Once a PSC exam finishes and locks, keep the typed passage crisp and
    readable without the activation overlay or caret. */
@@ -6915,8 +6926,10 @@ body.key-colors-off .key.z-th { background: var(--fz-mod); }
 }
 
 /* Romanized: unshifted glyph in the centre, shifted glyph in the lower-right
-   corner. Both spans keep constant absolute layout and font-size so toggling
-   Shift flips them strictly on the GPU compositor with zero layout reflow. */
+   corner. Both spans keep constant absolute layout and font-size and use 2D
+   translate/scale (NOT translate3d!) so toggling Shift incurs zero layout
+   reflow AND avoids promoting 96 overlapping GPU compositor layers (which
+   caused 50-98ms Layerize stalls on low-end CPUs). */
 .keyboard.roman .key:not(.mod) {
   padding-top: 0;
 }
@@ -6939,25 +6952,25 @@ body.key-colors-off .key.z-th { background: var(--fz-mod); }
 .keyboard.roman .key:not(.mod) .kmain {
   color: var(--key-text);
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: none;
 }
 
 .keyboard.roman .key:not(.mod) .kshift {
   color: var(--kb-qwerty);
   opacity: 0.85;
-  transform: translate3d(calc(var(--kw) * 0.25), calc(var(--kh) * 0.20), 0) scale(0.60);
+  transform: translate(calc(var(--kw) * 0.25), calc(var(--kh) * 0.20)) scale(0.60);
 }
 
 .keyboard.roman.shift-state .key:not(.mod) .kmain {
   color: var(--kb-qwerty);
   opacity: 0.85;
-  transform: translate3d(calc(var(--kw) * 0.25), calc(var(--kh) * 0.20), 0) scale(0.60);
+  transform: translate(calc(var(--kw) * 0.25), calc(var(--kh) * 0.20)) scale(0.60);
 }
 
 .keyboard.roman.shift-state .key:not(.mod) .kshift {
   color: var(--key-text);
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: none;
 }
 
 /* English QWERTY: letters read as a clean UI typeface, digits and symbols
@@ -7975,6 +7988,7 @@ input[type="range"]:disabled,
    lower edge of the viewport where it is easy to spot without blocking keys. */
 .round-toast {
   position: fixed;
+  contain: layout style;
   left: 50%;
   bottom: clamp(46px, 7vh, 78px);
   transform: translateX(-50%);
@@ -8009,6 +8023,43 @@ input[type="range"]:disabled,
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+}
+
+.round-toast-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 2px;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent-strong);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+
+.round-toast-next:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.round-toast-next[hidden] { display: none; }
+
+.round-toast-next kbd {
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
 }
 
 /* Monkeytype-style command palette for themes, anchored as a compact

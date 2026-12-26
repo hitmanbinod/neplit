@@ -297,7 +297,7 @@
    'scoreLabel', 'scoreUnit',
    'modeSwitch', 'settingsModeSeg', 'modeNote', 'targetField', 'passageLengthField',
    'passageModeSeg', 'behaviorSeg', 'railBehaviorSeg', 'behaviorNote',
-   'roundToast', 'roundUnlockMsg', 'roundToastStats', 'roundWpm', 'roundAcc', 'roundScore', 'roundConsistency', 'roundFocus',
+   'roundToast', 'roundUnlockMsg', 'roundToastStats', 'roundNextHint', 'roundWpm', 'roundAcc', 'roundScore', 'roundConsistency', 'roundFocus',
    'speedStat', 'accStat', 'scoreStat',
    'themeBtn', 'themeModal', 'themeSearch', 'themeList',
    'themeTriggerName', 'themeTriggerPill',
@@ -1198,7 +1198,7 @@
     while (width < budget && guard++ < 240) {
       var word = pickDefaultWord();
       if (!word) break;
-      var add = measure((words.length ? ' ' : '') + word);
+      var add = measureWordAdd(word, words.length > 0);
       if (words.length && width + add > budget) {
         if (defaultReplayWords && defaultReplayIdx > 0) defaultReplayIdx--;
         break;
@@ -1725,12 +1725,16 @@
   var wordMetaCache = {};
   var weightedPoolCache = null;
   var weightedPoolCacheKey = '';
+  var eligiblePoolCache = null;
+  var eligiblePoolCacheKey = '';
 
   function invalidateAdaptive() {
     adaptiveCache = null;
     adaptiveCacheKey = '';
     weightedPoolCache = null;
     weightedPoolCacheKey = '';
+    eligiblePoolCache = null;
+    eligiblePoolCacheKey = '';
   }
 
   /* Snapshot of the adaptive state for one round of word picking: which keys
@@ -1842,7 +1846,8 @@
         pairs.push(bigramKey(prev, curr));
       }
     }
-    cached = { uniq: uniq, pairs: pairs, len: word.length };
+    var unitLen = en ? (word.length + 1) : (NT.splitGraphemes(word).length + 1);
+    cached = { uniq: uniq, pairs: pairs, len: word.length, unitLen: unitLen };
     wordMetaCache[ck] = cached;
     return cached;
   }
@@ -1988,8 +1993,9 @@
   function syncMeasureFont() {
     if (!measureNode) {
       measureNode = document.createElement('span');
-      measureNode.style.cssText = 'position:absolute;left:-9999px;top:0;' +
-        'white-space:pre;visibility:hidden;pointer-events:none;';
+      measureNode.style.cssText = 'position:fixed;left:-9999px;top:0;' +
+        'display:inline-block;white-space:pre;visibility:hidden;' +
+        'pointer-events:none;contain:layout style;';
       document.body.appendChild(measureNode);
     }
     var cs = window.getComputedStyle(el.textWindow);
@@ -1999,9 +2005,21 @@
     measureNode.style.fontFamily = cs.fontFamily;
     measureNode.style.letterSpacing = cs.letterSpacing;
     measureFontSynced = true;
+    spaceWidthCached = 0;
   }
 
   var canvasFontCached = '';
+  var spaceWidthCached = 0;
+
+  function spaceWidth() {
+    if (spaceWidthCached > 0) return spaceWidthCached;
+    spaceWidthCached = measure(' ') || 6;
+    return spaceWidthCached;
+  }
+
+  function measureWordAdd(word, hasPrev) {
+    return (hasPrev ? spaceWidth() : 0) + measure(word);
+  }
 
   function measure(text) {
     if (!text) return 0;
@@ -2069,6 +2087,7 @@
     measureCacheCount = 0;
     measureFontSynced = false;
     canvasFontCached = '';
+    spaceWidthCached = 0;
   }
 
   function lineBudget() {
@@ -2173,7 +2192,7 @@
     while (width < budget && guard++ < 80) {
       var word = nextExamWord();
       if (!word) break;
-      var add = measure((words.length ? ' ' : '') + word);
+      var add = measureWordAdd(word, words.length > 0);
       if (words.length && width + add > budget) {
         examSource.words.unshift(word); /* belongs on the next line */
         break;
@@ -2301,7 +2320,7 @@
     while (width < budget && guard++ < 120) {
       var word = nextCustomWord();
       if (!word) break;
-      var add = measure((words.length ? ' ' : '') + word);
+      var add = measureWordAdd(word, words.length > 0);
       if (words.length && width + add > budget) {
         custom.index--; /* belongs on the next line */
         break;
@@ -2336,7 +2355,7 @@
 
     while (width < budget && guard++ < 240) {
       var word = pickWord(last);
-      var add = measure((words.length ? ' ' : '') + word);
+      var add = measureWordAdd(word, words.length > 0);
       if (words.length && width + add > budget) break;
       words.push(word);
       width += add;
@@ -2356,8 +2375,13 @@
   function eligibleRoundPool(ctx) {
     var words = activeWords();
     if (!words.length) return [];
-    if (state.settings.mode === 'adaptive' &&
-        (isEnglish() || currentDrillPreset() === 'all')) {
+    var en = isEnglish();
+    var preset = en ? 'en' : currentDrillPreset();
+    var key = state.settings.layout + ':' + state.settings.mode + ':' + preset +
+      ':' + ctx.count + ':' + words.length;
+    if (eligiblePoolCache && eligiblePoolCacheKey === key) return eligiblePoolCache;
+    var result = words;
+    if (state.settings.mode === 'adaptive' && (en || preset === 'all')) {
       var strictPool = [];
       var nearPool = [];
       for (var k = 0; k < words.length; k++) {
@@ -2365,10 +2389,12 @@
         if (lc === 0) strictPool.push(words[k]);
         else if (lc === 1) nearPool.push(words[k]);
       }
-      if (strictPool.length >= 12) return strictPool;
-      if (strictPool.length + nearPool.length >= 12) return strictPool.concat(nearPool);
+      if (strictPool.length >= 12) result = strictPool;
+      else if (strictPool.length + nearPool.length >= 12) result = strictPool.concat(nearPool);
     }
-    return words;
+    eligiblePoolCache = result;
+    eligiblePoolCacheKey = key;
+    return result;
   }
 
   function pickWeightedCandidate(candidates, ctx, recentSet) {
@@ -2425,7 +2451,7 @@
       var hf = !!(focusKey && meta.uniq.indexOf(focusKey) !== -1);
       hasFocusArr[pi] = hf;
       if (!hf) { totalNoFocus += wt; nonFocusCount++; }
-      unitLenArr[pi] = en ? (pw.length + 1) : (NT.splitGraphemes(pw).length + 1);
+      unitLenArr[pi] = meta.unitLen;
     }
 
     var cumNoFocus = null;
@@ -2513,7 +2539,8 @@
         var bestF = fallback[0], bestW = -1;
         for (var fb = 0; fb < fallback.length; fb++) {
           var fi = fallback[fb];
-          if (weights[fi] > bestW) { bestW = weights[fi]; bestF = fi; }
+          var fwt = fi === 0 ? cumAll[0] : (cumAll[fi] - cumAll[fi - 1]);
+          if (fwt > bestW) { bestW = fwt; bestF = fi; }
         }
         pickedIdx = bestF;
       }
@@ -2537,20 +2564,62 @@
     return words;
   }
 
+  var prefetchedRoundWords = null;
+  var prefetchedRoundKey = '';
+  var prefetchRoundTimer = 0;
+
+  function roundPrefetchKey() {
+    var ctx = adaptiveContext();
+    return state.settings.layout + ':' + currentDrillPreset() + ':' +
+      ctx.count + ':' + (ctx.weakest || '');
+  }
+
+  function scheduleRoundPrefetch() {
+    if (!isFiniteRound()) return;
+    if (prefetchRoundTimer) clearTimeout(prefetchRoundTimer);
+    prefetchRoundTimer = setTimeout(function () {
+      prefetchRoundTimer = 0;
+      if (!isFiniteRound()) return;
+      var work = function () {
+        if (!isFiniteRound()) return;
+        var key = roundPrefetchKey();
+        if (prefetchedRoundWords && prefetchedRoundKey === key) return;
+        var words = pickRoundWords();
+        if (words && words.length) {
+          /* Pre-warm word width cache during idle time so next round renders
+             with zero synchronous Devanagari DOM probe flushes. */
+          for (var i = 0; i < words.length; i++) measure(words[i]);
+          prefetchedRoundWords = words;
+          prefetchedRoundKey = key;
+        }
+      };
+      if (window.requestIdleCallback) window.requestIdleCallback(work, { timeout: 1200 });
+      else work();
+    }, 350);
+  }
+
   /* One finite Adaptive round: fixed Keybr-like word count (18–22 English,
      12–16 Nepali) wrapped up to 3 budget-width lines so length is independent
      of window width. */
   function makeRoundLines(replayWords) {
     var budget = lineBudget();
-    var words = (Array.isArray(replayWords) && replayWords.length)
-      ? replayWords.slice() : pickRoundWords();
+    var words;
+    if (Array.isArray(replayWords) && replayWords.length) {
+      words = replayWords.slice();
+    } else if (prefetchedRoundWords && prefetchedRoundKey === roundPrefetchKey()) {
+      words = prefetchedRoundWords;
+      prefetchedRoundWords = null;
+      prefetchedRoundKey = '';
+    } else {
+      words = pickRoundWords();
+    }
     if (session && words.length) session.lastWord = words[words.length - 1];
 
     var linesWords = [];
     var cur = [];
     var width = 0;
     words.forEach(function (word) {
-      var add = measure((cur.length ? ' ' : '') + word);
+      var add = measureWordAdd(word, cur.length > 0);
       if (cur.length && width + add > budget) {
         linesWords.push(cur);
         cur = [];
@@ -3256,9 +3325,13 @@
   }
 
   function recordChars(cluster, ok, delta) {
+    if (!cluster || cluster.text === ' ') return;
     invalidateAdaptive();
     var step = delta === -1 ? -1 : 1;
-    var seen = {};
+    var norm = NT.normalize(cluster.text);
+    if (!norm) return;
+    var en = isEnglish();
+    var seen = null;
     /* Per-key speed sample: the time since the previous recorded cluster in
        this burst, banked on each char record so tile tooltips can show a
        per-key WPM. Backspace takes the same sample back out. */
@@ -3286,15 +3359,24 @@
     }
     var map = activeProgress();
     var bigrams = activeBigrams();
-    Array.from(NT.normalize(cluster.text)).forEach(function (ch) {
-      if (seen[ch]) return;
-      if (isEnglish()) {
-        ch = ch.toLowerCase();
-        if (!/^[a-z]$/.test(ch)) return;
-      } else if (!/[\u0900-\u097F]/.test(ch)) {
-        return;
+    var nLen = norm.length;
+    for (var ni = 0; ni < nLen; ni++) {
+      var ch = norm.charAt(ni);
+      var code = ch.charCodeAt(0);
+      if (code >= 0xD800 && code <= 0xDBFF && ni + 1 < nLen) {
+        ch += norm.charAt(++ni);
       }
-      seen[ch] = true;
+      if (en) {
+        if (code >= 65 && code <= 90) ch = ch.toLowerCase();
+        else if (!(code >= 97 && code <= 122)) continue;
+      } else if (code < 0x0900 || code > 0x097F) {
+        continue;
+      }
+      if (nLen > 1) {
+        if (!seen) seen = {};
+        if (seen[ch]) continue;
+        seen[ch] = true;
+      }
       var st = ensureCharStat(map, ch);
       if (step === 1) {
         if (!(ch in cluster._ewmaPrev)) {
@@ -3353,13 +3435,12 @@
           st.samples = Math.max(0, (st.samples || 0) - 1);
         }
         if (cluster._bigPrev) {
-          Object.keys(cluster._bigPrev).forEach(function (bk) {
-            var bs = cluster._bigPrev[bk];
-            /* Only the pair ending at this char belongs to this record;
-               restoring all of the cluster's pairs is idempotent here
-               because undo walks clusters in reverse order. */
-            if (bs.exists) bigrams[bk] = bs.value; else delete bigrams[bk];
-          });
+          var bKeys = Object.keys(cluster._bigPrev);
+          for (var bi = 0; bi < bKeys.length; bi++) {
+            var bk2 = bKeys[bi];
+            var bs = cluster._bigPrev[bk2];
+            if (bs.exists) bigrams[bk2] = bs.value; else delete bigrams[bk2];
+          }
           cluster._bigPrev = {};
         }
         if (session && cluster._prevRecordChar != null) {
@@ -3368,7 +3449,7 @@
       }
       if (ok) st.h = Math.max(0, st.h + step);
       else st.m = Math.max(0, st.m + step);
-    });
+    }
     if (step === 1 && session) session.lastRecordAt = now;
   }
 
@@ -3800,11 +3881,12 @@
   function hideRoundToast() {
     clearTimeout(roundToastTimer);
     if (el.roundToast) el.roundToast.hidden = true;
+    if (el.roundNextHint) el.roundNextHint.hidden = true;
   }
 
-  function showRoundToast(s) {
+  function showRoundToast(s, sticky) {
     if (!el.roundToast) return;
-    if (el.roundUnlockMsg) el.roundUnlockMsg.hidden = true;
+    if (el.roundUnlockMsg && !sticky) el.roundUnlockMsg.hidden = true;
     if (el.roundToastStats) el.roundToastStats.hidden = false;
     if (el.roundWpm) el.roundWpm.textContent = String(Math.round(s.wpm));
     if (el.roundAcc) el.roundAcc.textContent = String(Math.round(s.acc * 100));
@@ -3812,9 +3894,10 @@
     if (el.roundConsistency) {
       el.roundConsistency.textContent = String(Math.round(s.consistency || 100));
     }
+    if (el.roundNextHint) el.roundNextHint.hidden = !sticky;
     el.roundToast.hidden = false;
     clearTimeout(roundToastTimer);
-    roundToastTimer = setTimeout(hideRoundToast, 4000);
+    if (!sticky) roundToastTimer = setTimeout(hideRoundToast, 4000);
   }
 
   /* Top bottlenecks of the round that just ended, aggregated per grapheme
@@ -3888,6 +3971,29 @@
      the learner has typed > 1.5s into the next round, so Speed / Accuracy /
      Consistency / Score never flash back to 0 / 100% between phrases. */
   var lastRoundMetrics = null;
+  var awaitingRoundEnter = false;
+
+  function setAwaitingRoundEnter(waiting) {
+    awaitingRoundEnter = !!waiting;
+    if (el.typingArea) el.typingArea.classList.toggle('round-complete', awaitingRoundEnter);
+    if (el.roundNextHint) el.roundNextHint.hidden = !awaitingRoundEnter;
+  }
+
+  function startNextRoundAfterEnter() {
+    if (!awaitingRoundEnter) return;
+    setAwaitingRoundEnter(false);
+    hideRoundToast();
+    if (passageHistory.index >= 0 && passageHistory.index < passageHistory.items.length - 1) {
+      passageHistory.index++;
+      newText({ words: passageHistory.items[passageHistory.index] });
+    } else {
+      newText();
+    }
+    try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+    if (el.textWindow) el.textWindow.classList.add('focused');
+    if (el.typingArea) el.typingArea.classList.remove('unfocused');
+    if (el.activateOverlay) el.activateOverlay.classList.add('hide');
+  }
 
   function finishRound() {
     if (!session || !session.finiteRound) return;
@@ -3922,16 +4028,33 @@
         x: 0
       });
     }
-    showRoundFocus();
+    /* Keep the finished round crisp & visible (no newText() swap, no blur!)
+       so every hit/mistake, updated confidence tile, daily goal, Focus next
+       pill, and round summary stay readable until Enter starts the next round. */
+    renderLines();
     clearNewKeyHighlight();
     var unlockedNew = maybeUnlock();
-    if (!unlockedNew) showRoundToast(s);
-    if (passageHistory.index >= 0 && passageHistory.index < passageHistory.items.length - 1) {
-      passageHistory.index++;
-      newText({ words: passageHistory.items[passageHistory.index] });
+    setAwaitingRoundEnter(true);
+    updateMetrics();
+    updateCurrentKey();
+    refreshStrip();
+    showRoundFocus();
+    if (unlockedNew) {
+      if (el.roundToastStats) el.roundToastStats.hidden = false;
+      if (el.roundWpm) el.roundWpm.textContent = String(Math.round(s.wpm));
+      if (el.roundAcc) el.roundAcc.textContent = String(Math.round(s.acc * 100));
+      if (el.roundScore) el.roundScore.textContent = String(s.score);
+      if (el.roundConsistency) {
+        el.roundConsistency.textContent = String(Math.round(s.consistency || 100));
+      }
+      if (el.roundNextHint) el.roundNextHint.hidden = false;
+      clearTimeout(roundToastTimer);
+      if (el.roundToast) el.roundToast.hidden = false;
     } else {
-      newText();
+      showRoundToast(s, true);
     }
+    scheduleRoundPrefetch();
+    scheduleSave();
   }
 
   /* ------------------------------------------------- insights & history */
@@ -4321,20 +4444,31 @@
   var metricsQueued = false;
   var frameUiRaf = 0;
 
+  /* Decouple typing/caret feedback (frame 0) from metrics & tile strip DOM
+     updates (throttled ~220ms trailing, Monkeytype/Keybr style) so rapid
+     typing never runs stats/strip recalc + paint on every single keystroke. */
+  var frameUiTimer = 0;
+  var FRAME_UI_THROTTLE_MS = 220;
+
+  function flushFrameUI() {
+    frameUiRaf = 0;
+    var runMetrics = metricsQueued;
+    var runStrip = stripQueued;
+    metricsQueued = false;
+    stripQueued = false;
+    if (runMetrics) updateMetrics();
+    if (runStrip && !isDefault()) {
+      updateCurrentKey();
+      refreshStrip();
+    }
+  }
+
   function scheduleFrameUI() {
-    if (frameUiRaf) return;
-    frameUiRaf = requestAnimationFrame(function () {
-      frameUiRaf = 0;
-      var runMetrics = metricsQueued;
-      var runStrip = stripQueued;
-      metricsQueued = false;
-      stripQueued = false;
-      if (runMetrics) updateMetrics();
-      if (runStrip) {
-        updateCurrentKey();
-        refreshStrip();
-      }
-    });
+    if (frameUiTimer || frameUiRaf) return;
+    frameUiTimer = setTimeout(function () {
+      frameUiTimer = 0;
+      if (!frameUiRaf) frameUiRaf = requestAnimationFrame(flushFrameUI);
+    }, FRAME_UI_THROTTLE_MS);
   }
 
   function scheduleMetricsUpdate() {
@@ -4756,13 +4890,12 @@
     if (el.profilePop && !el.profilePop.hidden) renderProfileHistory();
   }
 
+  var lastSavedStateJson = '';
+
   function folderPayloadString() {
-    return JSON.stringify({
-      app: 'neplit',
-      v: 1,
-      updatedAt: folderSync.localUpdatedAt || Date.now(),
-      data: state
-    });
+    var dataJson = lastSavedStateJson || JSON.stringify(state);
+    return '{"app":"neplit","v":1,"updatedAt":' +
+      (folderSync.localUpdatedAt || Date.now()) + ',"data":' + dataJson + '}';
   }
 
   function flushFolderSave(useBeacon) {
@@ -4868,7 +5001,12 @@
   function writeStore() {
     saveIdleHandle = 0;
     pruneBigrams();
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+    var serialized = '';
+    try {
+      serialized = JSON.stringify(state);
+      lastSavedStateJson = serialized;
+      localStorage.setItem(STORE_KEY, serialized);
+    } catch (e) {}
     writeLocalUpdatedAt(Date.now());
     scheduleFolderSave(false);
   }
@@ -4881,11 +5019,11 @@
     }
     saveTimer = setTimeout(function () {
       if (window.requestIdleCallback) {
-        saveIdleHandle = window.requestIdleCallback(writeStore, { timeout: 2000 });
+        saveIdleHandle = window.requestIdleCallback(writeStore, { timeout: 5000 });
       } else {
         writeStore();
       }
-    }, 1500);
+    }, 3000);
   }
 
   function saveNow() {
@@ -6020,6 +6158,10 @@
       finishDefault();
       return;
     }
+    if (awaitingRoundEnter) {
+      startNextRoundAfterEnter();
+      return;
+    }
     if (el.textWindow && el.textWindow.classList.contains('focused')) return;
     try { el.capture.focus({ preventScroll: true }); } catch (e) {}
     if (el.textWindow) el.textWindow.classList.add('focused');
@@ -6241,6 +6383,7 @@
 
   /* Text committed by an IME (or pasted): match it grapheme by grapheme. */
   function handleCommitted(raw) {
+    if (awaitingRoundEnter) return;
     var text = NT.normalize(raw);
     if (!text) return;
     if (isExam() && exam.ended) return;
@@ -6429,6 +6572,27 @@
       if (e.key === 'Enter' || e.key === ' ' || e.key.indexOf('Arrow') === 0) return;
     }
 
+    /* After finishing an Adaptive round, wait explicitly for Enter before
+       accepting any typing keys for the next round. */
+    if (awaitingRoundEnter) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        startNextRoundAfterEnter();
+        return;
+      }
+      if (e.key === 'Shift' || e.key === 'ShiftLeft' || e.key === 'ShiftRight') {
+        setShiftHeld(true);
+        return;
+      }
+      var awActive = document.activeElement;
+      if (awActive && (awActive.tagName === 'BUTTON' || awActive.tagName === 'SELECT' ||
+          (awActive.tagName === 'INPUT' && awActive.type === 'range'))) {
+        return;
+      }
+      e.preventDefault();
+      return;
+    }
+
     /* Backspace edits in every mode (Adaptive, PSC Exam and Custom): it
        unwinds the last keystroke or cluster and re-derives the live metrics. */
     if (e.key === 'Backspace') {
@@ -6497,6 +6661,7 @@
   var passageSwapTimer = 0;
 
   function newText(opts) {
+    if (awaitingRoundEnter) setAwaitingRoundEnter(false);
     if (newKeyHighlight) {
       if (newKeyHighlightRoundPending) {
         newKeyHighlightRoundPending = false;
@@ -6545,6 +6710,7 @@
     updateMetrics();
     refreshStripSoon();
     updatePassageNavUI();
+    scheduleRoundPrefetch();
     if (el.textWindow && !(reducedMotionMql && reducedMotionMql.matches)) {
       el.textWindow.classList.remove('passage-swap');
       clearTimeout(passageSwapTimer);
@@ -10052,19 +10218,17 @@
       src.buffer = buf;
       src.playbackRate.value = base * (0.94 + Math.random() * 0.12);
 
-      var gain = snd.ctx.createGain();
-      gain.gain.value = 0.9 + Math.random() * 0.1;
-      snd.master.gain.value = (typeof state.settings.soundVolume === 'number' &&
+      var vol = (typeof state.settings.soundVolume === 'number' &&
         isFinite(state.settings.soundVolume))
         ? Math.max(0, Math.min(1, state.settings.soundVolume)) : 0.4;
+      snd.master.gain.value = vol * (0.92 + Math.random() * 0.08);
 
-      src.connect(gain);
-      gain.connect(snd.master);
+      src.connect(snd.master);
 
       snd.voices++;
       src.onended = function () {
         if (snd.voices > 0) snd.voices--;
-        try { src.disconnect(); gain.disconnect(); } catch (e) {}
+        try { src.disconnect(); } catch (e) {}
       };
       snd.last = now;
       src.start(0);
@@ -11297,7 +11461,14 @@
       activatePassage();
     });
   }
+  if (el.roundNextHint) {
+    el.roundNextHint.addEventListener('click', function (e) {
+      e.preventDefault();
+      startNextRoundAfterEnter();
+    });
+  }
   el.capture.addEventListener('focus', function () {
+    if (awaitingRoundEnter) return;
     el.typingArea.classList.remove('unfocused');
     if (el.textWindow) el.textWindow.classList.add('focused');
   });
@@ -11319,6 +11490,7 @@
     }
   });
   window.addEventListener('focus', function () {
+    if (awaitingRoundEnter) return;
     if (document.activeElement === el.capture) {
       el.typingArea.classList.remove('unfocused');
       if (el.textWindow) el.textWindow.classList.add('focused');
@@ -11329,6 +11501,7 @@
     var value = el.capture.value;
     if (!value) return;
     el.capture.value = '';
+    if (awaitingRoundEnter) return;
     if (isExam() && exam.ended) return;
     if (lastKeydownHandled && (performance.now() - lastKeydownHandled.at) < 80) {
       var prevText = lastKeydownHandled.text;
