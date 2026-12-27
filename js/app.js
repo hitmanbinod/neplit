@@ -949,6 +949,11 @@
   /* Get (creating and EWMA-initialising) the stored stats for one char. */
   function ensureCharStat(map, ch) {
     var st = map[ch];
+    if (st && typeof st === 'object' && typeof st.ewmaMs === 'number' &&
+        st.ewmaMs > 0 && typeof st.ewmaErr === 'number' &&
+        typeof st.h === 'number' && typeof st.m === 'number') {
+      return st;
+    }
     if (!st || typeof st !== 'object') {
       st = map[ch] = { h: 0, m: 0, ewmaMs: EWMA_INIT_MS, ewmaErr: 0 };
       return st;
@@ -1162,7 +1167,10 @@
     return limit >= full.length ? full : full.slice(0, limit);
   }
 
+  var defaultCarryWords = [];
+
   function pickDefaultWord() {
+    if (defaultCarryWords.length) return defaultCarryWords.shift();
     if (defaultReplayWords && defaultReplayIdx < defaultReplayWords.length) {
       return defaultReplayWords[defaultReplayIdx++];
     }
@@ -1195,12 +1203,34 @@
     var words = [];
     var width = 0;
     var guard = 0;
+    if (!isEnglish()) {
+      if (defaultReplayWords && defaultReplayIdx < defaultReplayWords.length) {
+        measureBatch(defaultReplayWords.slice(defaultReplayIdx, defaultReplayIdx + 24));
+      } else {
+        var pre = [];
+        while (defaultCarryWords.length < 18) {
+          var pw = pickDefaultWord();
+          if (!pw) break;
+          pre.push(pw);
+        }
+        if (pre.length) {
+          measureBatch(pre);
+          for (var pi = 0; pi < pre.length; pi++) defaultCarryWords.push(pre[pi]);
+        } else if (defaultCarryWords.length) {
+          measureBatch(defaultCarryWords);
+        }
+      }
+    }
     while (width < budget && guard++ < 240) {
       var word = pickDefaultWord();
       if (!word) break;
       var add = measureWordAdd(word, words.length > 0);
       if (words.length && width + add > budget) {
-        if (defaultReplayWords && defaultReplayIdx > 0) defaultReplayIdx--;
+        if (defaultReplayWords && !defaultCarryWords.length && defaultReplayIdx > 0) {
+          defaultReplayIdx--;
+        } else {
+          defaultCarryWords.unshift(word);
+        }
         break;
       }
       words.push(word);
@@ -1405,6 +1435,7 @@
     hideClassicModal();
     hideCustomDoneModal();
     recentDefaultWords = [];
+    defaultCarryWords = [];
     defaultSessionWords = [];
     defaultNeedCap = true;
     defaultQuoteOpen = false;
@@ -1434,6 +1465,7 @@
     if (state.settings.defaultTier === next && isDefault()) return;
     state.settings.defaultTier = next;
     recentDefaultWords = [];
+    defaultCarryWords = [];
     scheduleSave();
     if (isDefault()) resetDefault();
     else syncDefaultUI();
@@ -1457,6 +1489,7 @@
       return;
     }
     recentDefaultWords = [];
+    defaultCarryWords = [];
     scheduleSave();
     if (isDefault()) resetDefault();
     else syncDefaultUI();
@@ -1560,7 +1593,9 @@
 
   /* Latin letters in English practice, Devanagari everywhere else. */
   function practiseChar(ch) {
-    return isEnglish() ? /^[a-z]$/.test(ch) : /[\u0900-\u097F]/.test(ch);
+    if (!ch) return false;
+    var c = ch.charCodeAt(0);
+    return isEnglish() ? (c >= 97 && c <= 122) : (c >= 0x0900 && c <= 0x097F);
   }
 
   /* ---- EWMA confidence model (Keybr-style) --------------------------------
@@ -1723,30 +1758,38 @@
   var adaptiveCacheKey = '';
 
   var wordMetaCache = {};
+  var partitionPoolCache = null;
+  var partitionPoolCacheKey = '';
   var weightedPoolCache = null;
   var weightedPoolCacheKey = '';
   var eligiblePoolCache = null;
   var eligiblePoolCacheKey = '';
 
-  function invalidateAdaptive() {
+  function invalidateAdaptive(keepPartition) {
     adaptiveCache = null;
     adaptiveCacheKey = '';
     weightedPoolCache = null;
     weightedPoolCacheKey = '';
-    eligiblePoolCache = null;
-    eligiblePoolCacheKey = '';
+    if (!keepPartition) {
+      partitionPoolCache = null;
+      partitionPoolCacheKey = '';
+      eligiblePoolCache = null;
+      eligiblePoolCacheKey = '';
+    }
   }
 
   /* Snapshot of the adaptive state for one round of word picking: which keys
-     are unlocked, the newest unlocked key, the weakest unlocked key (the
-     "current key" to drill), and per-key confidence for the whole strip. */
+     are unlocked, the actual newest unlocked key (respecting u.last / u.extra),
+     the weakest unlocked key (the "current key" to drill), recent/runner-up
+     companion keys, and per-key confidence for the whole strip. */
   function adaptiveContext() {
-    var key = state.settings.layout + ':' + currentTargetWpm();
+    var layout = state.settings.layout;
+    var key = layout + ':' + currentTargetWpm();
     if (adaptiveCache && adaptiveCacheKey === key) return adaptiveCache;
     var list = currentCharList();
-    var u = layoutUnlock(state.settings.layout);
+    var u = layoutUnlock(layout);
     var count = u.n;
-    var unlockedList = unlockedKeysList(state.settings.layout);
+    var unlockedList = unlockedKeysList(layout);
     var unlocked = {};
     var conf = {};
     var mastered = {};
@@ -1770,14 +1813,69 @@
       /* Ties go to the newest unlocked key: scan in order and replace on <=. */
       if (conf[ch] <= weakestConf) { weakestConf = conf[ch]; weakest = ch; }
     }
+    var newest = null;
+    if (u.last && u.last.ch && unlocked[u.last.ch]) newest = u.last.ch;
+    else if (u.extra && u.extra.length) {
+      for (var ei = u.extra.length - 1; ei >= 0; ei--) {
+        if (unlocked[u.extra[ei]]) { newest = u.extra[ei]; break; }
+      }
+    }
+    if (!newest && count) newest = list[count - 1];
+
+    /* Companion "recent" keys (up to 4): newest unlocked key + next weakest
+       unmastered keys (ties favour more recently unlocked keys) + most
+       recently unlocked keys as fallback. These are woven into focus words
+       and used for the small non-focus share. */
+    var idxMap = {};
+    for (i = 0; i < unlockedList.length; i++) idxMap[unlockedList[i]] = i;
+    var recentList = [];
+    var recentSet = {};
+    function addRecent(c) {
+      if (!c || c === weakest || !unlocked[c] || recentSet[c] || recentList.length >= 4) return;
+      recentSet[c] = true;
+      recentList.push(c);
+    }
+    addRecent(newest);
+    var byWeak = unlockedList.filter(function (c) { return c !== weakest && !mastered[c]; })
+      .sort(function (a, b) {
+        var diff = conf[a] - conf[b];
+        if (Math.abs(diff) > 0.001) return diff;
+        return idxMap[b] - idxMap[a];
+      });
+    for (i = 0; i < byWeak.length; i++) addRecent(byWeak[i]);
+    for (i = unlockedList.length - 1; i >= 0; i--) addRecent(unlockedList[i]);
+
     adaptiveCache = {
       list: list, count: count, unlocked: unlocked, unlockedList: unlockedList,
+      unlockedSig: unlockedList.join(''),
       conf: conf, mastered: mastered, readyCount: readyCount,
-      newest: count ? list[count - 1] : null,
-      weakest: weakest
+      newest: newest, weakest: weakest,
+      recentList: recentList, recentSet: recentSet
     };
     adaptiveCacheKey = key;
     return adaptiveCache;
+  }
+
+  function focusTargetShare(ctx) {
+    var focus = ctx && ctx.weakest;
+    if (!focus) return 0;
+    var st = activeProgress()[focus];
+    var hits = charHits(st);
+    var c = ctx.conf[focus] != null ? ctx.conf[focus] : 0;
+    var err = charEwmaErr(st);
+    var allMastered = ctx.unlockedList.length > 0 && ctx.readyCount >= ctx.unlockedList.length;
+    if (allMastered) return 0.45;
+    /* Keybr-style concentration: brand-new or weak keys dominate ~90% of the
+       phrase (with 1-2 words weaving in recent/runner-up weak keys), easing
+       to 80% as confidence approaches target speed. */
+    if (hits < MASTER_MIN_HITS || c < 0.65 || err >= MASTER_MAX_ERR) return 0.9;
+    if (c < 1) return 0.8;
+    return 0.55;
+  }
+
+  function focusTierTag(ctx) {
+    var share = focusTargetShare(ctx);
+    return Math.round(share * 100);
   }
 
   function bigramConfidence(entry) {
@@ -1797,13 +1895,146 @@
       w.indexOf('मिति') === 0 || w === 'असार मसान्त';
   });
 
+  /* Expanded single-word adaptive corpora built lazily from NT.WORDS /
+     NT.ENGLISH_WORDS plus the already-bundled 5k/10k pools in words-default.js.
+     Each word keeps a familiarity tier (0 = core, 1 = 5k, 2 = 10k) and a
+     precomputed character bitmask (Int32Array: 1 int for EN a-z, 4 ints for
+     Devanagari U+0900..U+097F) so partitioning 10,000+ words runs in < 0.3ms
+     with zero regexes, zero Array.from(), and zero per-word allocations. */
+  var adaptiveCorpusCache = { en: null, ne: null };
+  var adaptiveTierMaps = { en: null, ne: null };
+
+  function attachWordMasks(list, en) {
+    var n = list.length;
+    if (en) {
+      var mEn = new Int32Array(n);
+      for (var i = 0; i < n; i++) {
+        var w = list[i];
+        var bits = 0;
+        for (var j = 0, len = w.length; j < len; j++) {
+          var c = w.charCodeAt(j);
+          if (c >= 97 && c <= 122) bits |= (1 << (c - 97));
+          else if (c >= 65 && c <= 90) bits |= (1 << (c - 65));
+        }
+        mEn[i] = bits;
+      }
+      list._masks = mEn;
+      list._maskStride = 1;
+    } else {
+      var mNe = new Int32Array(n * 4);
+      for (var k = 0; k < n; k++) {
+        var nw = list[k];
+        var m0 = 0, m1 = 0, m2 = 0, m3 = 0;
+        for (var p = 0, nlen = nw.length; p < nlen; p++) {
+          var cc = nw.charCodeAt(p);
+          if (cc >= 0x0900 && cc <= 0x097F) {
+            var idx = cc - 0x0900;
+            var lane = idx >>> 5;
+            var bit = 1 << (idx & 31);
+            if (lane === 0) m0 |= bit;
+            else if (lane === 1) m1 |= bit;
+            else if (lane === 2) m2 |= bit;
+            else m3 |= bit;
+          }
+        }
+        var off = k << 2;
+        mNe[off] = m0;
+        mNe[off + 1] = m1;
+        mNe[off + 2] = m2;
+        mNe[off + 3] = m3;
+      }
+      list._masks = mNe;
+      list._maskStride = 4;
+    }
+    return list;
+  }
+
+  function needsDevanagariNormalize(s) {
+    for (var i = 0, n = s.length; i < n; i++) {
+      var c = s.charCodeAt(i);
+      if (c === 0x093C || c === 0x200B || c === 0x200C || c === 0x200D || c === 0xFEFF) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function buildAdaptiveCorpus(en) {
+    var cacheKey = en ? 'en' : 'ne';
+    if (adaptiveCorpusCache[cacheKey]) return adaptiveCorpusCache[cacheKey];
+    var list = [];
+    var seen = Object.create(null);
+    var tiers = Object.create(null);
+    function addList(src, tier) {
+      if (!Array.isArray(src)) return;
+      for (var i = 0, n = src.length; i < n; i++) {
+        var raw = src[i];
+        if (typeof raw !== 'string' || !raw) continue;
+        var w = raw;
+        var valid = true;
+        if (en) {
+          var hasUpper = false;
+          for (var j = 0, len = raw.length; j < len; j++) {
+            var c = raw.charCodeAt(j);
+            if (c >= 97 && c <= 122) continue;
+            if (c >= 65 && c <= 90) { hasUpper = true; continue; }
+            valid = false;
+            break;
+          }
+          if (!valid) continue;
+          if (hasUpper) w = raw.toLowerCase();
+        } else {
+          if (needsDevanagariNormalize(raw)) w = NT.normalize(raw);
+          if (!w) continue;
+          for (var k = 0, nlen = w.length; k < nlen; k++) {
+            var cc = w.charCodeAt(k);
+            if (cc < 0x0900 || cc > 0x097F) { valid = false; break; }
+          }
+          if (!valid) continue;
+        }
+        if (seen[w]) {
+          if (tier < tiers[w]) tiers[w] = tier;
+          continue;
+        }
+        seen[w] = true;
+        tiers[w] = tier;
+        list.push(w);
+      }
+    }
+    if (en) {
+      addList(NT.ENGLISH_WORDS, 0);
+      if (NT.DEFAULT_ENGLISH_TIERS) {
+        addList(NT.DEFAULT_ENGLISH_TIERS['1k'], 0);
+        addList(NT.DEFAULT_ENGLISH_TIERS['5k'], 1);
+        addList(NT.DEFAULT_ENGLISH_TIERS['10k'], 2);
+      }
+    } else {
+      addList(NT.WORDS, 0);
+      if (NT.DEFAULT_NEPALI_TIERS) {
+        addList(NT.DEFAULT_NEPALI_TIERS['5k'], 1);
+        addList(NT.DEFAULT_NEPALI_TIERS['10k'], 2);
+      }
+    }
+    attachWordMasks(list, en);
+    adaptiveCorpusCache[cacheKey] = list;
+    adaptiveTierMaps[cacheKey] = tiers;
+    return list;
+  }
+
+  function wordTier(word, en) {
+    var map = adaptiveTierMaps[en ? 'en' : 'ne'];
+    if (!map) return 0;
+    var t = map[word];
+    return typeof t === 'number' ? t : 0;
+  }
+
   function currentDrillPreset() {
     var p = state && state.settings && state.settings.drillPreset;
     return (p === 'conjuncts' || p === 'numerals') ? p : 'all';
   }
 
   function activeWords() {
-    if (isEnglish()) return NT.ENGLISH_WORDS || [];
+    if (isEnglish()) return buildAdaptiveCorpus(true);
     if (state.settings.mode === 'adaptive') {
       var preset = currentDrillPreset();
       if (preset === 'conjuncts' && CONJUNCT_WORDS.length) return CONJUNCT_WORDS;
@@ -1814,86 +2045,123 @@
         }
         return NUMERAL_WORDS;
       }
+      return buildAdaptiveCorpus(false);
     }
     return NT.WORDS;
   }
 
   /* Pre-index each word's normalized character sequence, unique practice
-     keys, and practice bigrams once so weighted picking across 3,000+ words
-     runs in sub-millisecond time with zero repeated Array.from/normalize. */
+     keys, per-char occurrence counts, and practice bigrams lazily (only for
+     words entering the active pool) using a fast BMP charCode loop. */
   function getWordMeta(word, en) {
     var ck = (en ? 'e:' : 'n:') + word;
     var cached = wordMetaCache[ck];
     if (cached) return cached;
-    var raw = en ? word.toLowerCase() : NT.normalize(word);
-    var chars = Array.from(raw);
+    var raw = en ? word.toLowerCase()
+      : (needsDevanagariNormalize(word) ? NT.normalize(word) : word);
     var uniq = [];
-    var seen = {};
-    var pChars = [];
-    for (var i = 0; i < chars.length; i++) {
-      var ch = chars[i];
-      if (!practiseChar(ch)) continue;
-      pChars.push(ch);
-      if (!seen[ch]) {
-        seen[ch] = true;
-        uniq.push(ch);
-      }
-    }
+    var counts = Object.create(null);
     var pairs = [];
-    for (var j = 1; j < chars.length; j++) {
-      var prev = chars[j - 1], curr = chars[j];
-      if (practiseChar(prev) && practiseChar(curr)) {
-        pairs.push(bigramKey(prev, curr));
+    var pairEnds = [];
+    var prevValid = false;
+    var prevCh = '';
+    for (var i = 0, n = raw.length; i < n; i++) {
+      var code = raw.charCodeAt(i);
+      var ok = en ? (code >= 97 && code <= 122) : (code >= 0x0900 && code <= 0x097F);
+      if (!ok) {
+        prevValid = false;
+        continue;
       }
+      var ch = raw.charAt(i);
+      if (!counts[ch]) {
+        counts[ch] = 1;
+        uniq.push(ch);
+      } else {
+        counts[ch]++;
+      }
+      if (prevValid) {
+        pairs.push(prevCh + '\u0001' + ch);
+        pairEnds.push(ch);
+      }
+      prevCh = ch;
+      prevValid = true;
     }
-    var unitLen = en ? (word.length + 1) : (NT.splitGraphemes(word).length + 1);
-    cached = { uniq: uniq, pairs: pairs, len: word.length, unitLen: unitLen };
+    var unitLen = en ? (word.length + 1) : 0;
+    cached = {
+      uniq: uniq, counts: counts, pairs: pairs, pairEnds: pairEnds,
+      len: word.length, unitLen: unitLen
+    };
     wordMetaCache[ck] = cached;
     return cached;
   }
 
-  function wordWeight(word, ctx) {
+  function wordUnitLen(word, en) {
+    var meta = getWordMeta(word, en);
+    if (meta.unitLen > 0) return meta.unitLen;
+    meta.unitLen = en ? (word.length + 1) : (NT.splitGraphemes(word).length + 1);
+    return meta.unitLen;
+  }
+
+  function wordWeight(word, ctx, isFocusSlot) {
     if (!ctx) ctx = adaptiveContext();
     var en = isEnglish();
     var meta = getWordMeta(word, en);
     var weight = 1;
     var map = activeProgress();
     var bigrams = activeBigrams();
-    var hasWeakest = false;
+    var focus = ctx.weakest || '';
     var lockedChars = 0;
     var uniq = meta.uniq;
+    var recentSet = ctx.recentSet || {};
+
     for (var u = 0; u < uniq.length; u++) {
       var key = uniq[u];
+      if (key === focus) continue;
       var c = ctx.conf[key] != null ? ctx.conf[key] : confidence(key);
       var weakness = 1 - Math.min(1, Math.max(0, c));
-      if (key === ctx.weakest) {
-        hasWeakest = true;
-        weight += 8 + weakness * 6;
-      } else if (key === ctx.newest) {
-        weight += 5 + weakness * 4;
+      if (recentSet[key]) {
+        /* Weave recent/runner-up weak keys naturally into both focus and
+           companion words, matching Keybr's phase progression. */
+        weight += 4 + weakness * 4;
       } else if (ctx.unlocked[key]) {
-        weight += weakness * weakness * 4;
+        weight += weakness * weakness * 3.5;
         if (!map[key] || charHits(map[key]) === 0) weight += 2;
-        else if (c < 0.45) weight += 2;              /* struggling/demoted */
+        else if (c < 0.5) weight += 1.5;              /* struggling/demoted */
       } else {
         lockedChars++;
       }
     }
-    /* Keybr-style bottleneck concentration: heavily favour words containing
-       the single weakest unlocked key so speed climbs rapidly on it. */
-    if (hasWeakest) weight *= 4.5;
+
+    var fCount = focus ? (meta.counts[focus] || 0) : 0;
+    if (fCount >= 2) {
+      weight *= Math.min(2.0, 1 + (fCount - 1) * 0.45);
+    } else if (isFocusSlot == null && fCount === 1) {
+      weight *= 4.5;
+    }
     if (lockedChars > 0) weight *= Math.pow(0.15, lockedChars);
-    /* Slow tracked transitions (t->h, क->्, ्->ष, ...) pull their words in. */
+
+    /* Slow tracked transitions — especially into the focus key — pull words in. */
     var pairs = meta.pairs;
+    var pairEnds = meta.pairEnds;
     for (var i = 0; i < pairs.length; i++) {
       var entry = bigrams[pairs[i]];
       if (!entry) continue;
       var bc = bigramConfidence(entry);
-      if (bc < 1) weight += (1 - bc) * 2.5;
-      if (Number(entry.ewmaMs) > EWMA_INIT_MS) weight += 0.5;
+      if (bc < 1) {
+        weight += (1 - bc) * (focus && pairEnds[i] === focus ? 3.5 : 1.5);
+      }
+      if (Number(entry.ewmaMs) > EWMA_INIT_MS) weight += 0.35;
     }
-    if (meta.len >= 9) weight *= 0.7;              /* keep lines moving */
-    return weight;
+
+    /* Familiarity & snappy pacing: prefer core/5k words and concise lengths
+       while still drawing freely from 10k for rare letters & variety. */
+    var tier = wordTier(word, en);
+    if (tier === 0) weight *= 1.4;
+    else if (tier === 2) weight *= 0.55;
+    if ((meta.unitLen || meta.len + 1) <= 8) weight *= 1.15;
+    if (meta.len >= 10) weight *= 0.65;
+    if (meta.len >= 13) weight *= 0.65;
+    return Math.max(0.01, weight);
   }
 
   function lockedCharCount(word, unlocked) {
@@ -1906,73 +2174,252 @@
     return n;
   }
 
+  function partitionAdaptivePools(words, ctx) {
+    var en = isEnglish();
+    var preset = en ? 'en' : currentDrillPreset();
+    var focus = ctx.weakest || '';
+    var strictAll = state.settings.mode === 'adaptive' && (en || preset === 'all');
+    var partKey = state.settings.layout + ':' + state.settings.mode + ':' +
+      preset + ':' + ctx.unlockedSig + ':' + focus + ':' + words.length;
+    if (partitionPoolCache && partitionPoolCacheKey === partKey) return partitionPoolCache;
+
+    if (!words._masks || words._maskStride !== (en ? 1 : 4)) {
+      attachWordMasks(words, en);
+    }
+    var masks = words._masks;
+    var n = words.length;
+
+    var strictPool = [];
+    var nearPool = [];
+    var strictFocus = [];
+    var nearFocus = [];
+    var anyFocus = [];
+    var otherPool = [];
+
+    if (en) {
+      var uMask = 0;
+      var uList = ctx.unlockedList || [];
+      for (var ui = 0; ui < uList.length; ui++) {
+        var uc = uList[ui].charCodeAt(0);
+        if (uc >= 97 && uc <= 122) uMask |= (1 << (uc - 97));
+      }
+      var invU = ~uMask;
+      var fBit = 0;
+      if (focus) {
+        var fc = focus.charCodeAt(0);
+        if (fc >= 97 && fc <= 122) fBit = 1 << (fc - 97);
+      }
+      for (var i = 0; i < n; i++) {
+        var m = masks[i];
+        if (m === 0) continue;
+        var hasFocus = fBit !== 0 && (m & fBit) !== 0;
+        if (!strictAll) {
+          strictPool.push(words[i]);
+          if (hasFocus) { strictFocus.push(words[i]); anyFocus.push(words[i]); }
+          else otherPool.push(words[i]);
+          continue;
+        }
+        var locked = m & invU;
+        if (locked === 0) {
+          strictPool.push(words[i]);
+          if (hasFocus) strictFocus.push(words[i]);
+          else otherPool.push(words[i]);
+        } else if ((locked & (locked - 1)) === 0) {
+          nearPool.push(words[i]);
+          if (hasFocus) nearFocus.push(words[i]);
+        }
+        if (hasFocus) anyFocus.push(words[i]);
+      }
+    } else {
+      var u0 = 0, u1 = 0, u2 = 0, u3 = 0;
+      var uListN = ctx.unlockedList || [];
+      for (var un = 0; un < uListN.length; un++) {
+        var ucc = uListN[un].charCodeAt(0);
+        if (ucc >= 0x0900 && ucc <= 0x097F) {
+          var uidx = ucc - 0x0900;
+          var ulane = uidx >>> 5;
+          var ubit = 1 << (uidx & 31);
+          if (ulane === 0) u0 |= ubit;
+          else if (ulane === 1) u1 |= ubit;
+          else if (ulane === 2) u2 |= ubit;
+          else u3 |= ubit;
+        }
+      }
+      var nu0 = ~u0, nu1 = ~u1, nu2 = ~u2, nu3 = ~u3;
+      var fLane = -1, fBitN = 0;
+      if (focus) {
+        var fcc = focus.charCodeAt(0);
+        if (fcc >= 0x0900 && fcc <= 0x097F) {
+          var fidx = fcc - 0x0900;
+          fLane = fidx >>> 5;
+          fBitN = 1 << (fidx & 31);
+        }
+      }
+      for (var k = 0; k < n; k++) {
+        var off = k << 2;
+        var m0 = masks[off], m1 = masks[off + 1], m2 = masks[off + 2], m3 = masks[off + 3];
+        if ((m0 | m1 | m2 | m3) === 0) continue;
+        var hasFocusN = fLane !== -1 && (masks[off + fLane] & fBitN) !== 0;
+        if (!strictAll) {
+          strictPool.push(words[k]);
+          if (hasFocusN) { strictFocus.push(words[k]); anyFocus.push(words[k]); }
+          else otherPool.push(words[k]);
+          continue;
+        }
+        var l0 = m0 & nu0, l1 = m1 & nu1, l2 = m2 & nu2, l3 = m3 & nu3;
+        if ((l0 | l1 | l2 | l3) === 0) {
+          strictPool.push(words[k]);
+          if (hasFocusN) strictFocus.push(words[k]);
+          else otherPool.push(words[k]);
+        } else {
+          var nz = (l0 !== 0 ? 1 : 0) + (l1 !== 0 ? 1 : 0) + (l2 !== 0 ? 1 : 0) + (l3 !== 0 ? 1 : 0);
+          if (nz === 1) {
+            var v = l0 | l1 | l2 | l3;
+            if ((v & (v - 1)) === 0) {
+              nearPool.push(words[k]);
+              if (hasFocusN) nearFocus.push(words[k]);
+            }
+          }
+        }
+        if (hasFocusN) anyFocus.push(words[k]);
+      }
+    }
+
+    var pool = strictPool;
+    if (strictAll && strictPool.length < 12) {
+      pool = strictPool.length + nearPool.length >= 12
+        ? strictPool.concat(nearPool)
+        : words;
+      otherPool = [];
+      for (var j = 0; j < pool.length; j++) {
+        var pw = pool[j];
+        if (!focus || pw.indexOf(focus) === -1) otherPool.push(pw);
+      }
+    }
+
+    /* Guarantee focus-key words exist even for rare Devanagari letters
+       (औ, ओ, ऋ, ः, ॐ, ।) without flooding normal lessons with locked keys. */
+    var focusPool = strictFocus;
+    if (focus) {
+      if (focusPool.length < 8 && nearFocus.length) {
+        focusPool = strictFocus.concat(nearFocus);
+      }
+      if (focusPool.length < 4 && anyFocus.length) {
+        focusPool = anyFocus;
+      }
+    }
+    if (!otherPool.length) otherPool = pool;
+
+    partitionPoolCache = {
+      pool: pool,
+      focusPool: focusPool,
+      otherPool: otherPool
+    };
+    partitionPoolCacheKey = partKey;
+    return partitionPoolCache;
+  }
+
+  function buildCumFromBase(list, baseWeights, recentSet, recentMult) {
+    var n = list.length;
+    var cum = new Array(n);
+    var total = 0;
+    var useRecent = recentSet && recentMult !== 1;
+    for (var i = 0; i < n; i++) {
+      var wt = baseWeights[i];
+      if (useRecent && recentSet[list[i]]) wt *= recentMult;
+      total += wt;
+      cum[i] = total;
+    }
+    return { list: list, cum: cum, total: total };
+  }
+
+  function buildBaseWeights(list, ctx, isFocusSlot) {
+    var n = list.length;
+    var out = new Array(n);
+    for (var i = 0; i < n; i++) out[i] = wordWeight(list[i], ctx, isFocusSlot);
+    return out;
+  }
+
+  function cappedFocusShare(ctx, focusPoolLen) {
+    var share = focusTargetShare(ctx);
+    /* Prevent absurd single-word repetition (e.g. "ॐ ॐ ॐ ॐ ॐ") when a rare
+       Devanagari symbol only appears in 1-6 dictionary entries. */
+    if (focusPoolLen <= 0) return 0;
+    if (focusPoolLen === 1) return Math.min(share, 0.25);
+    if (focusPoolLen <= 3) return Math.min(share, 0.45);
+    if (focusPoolLen <= 6) return Math.min(share, 0.65);
+    return share;
+  }
+
+  function sampleFromCum(cumObj) {
+    var list = cumObj.list;
+    if (!list.length) return '';
+    if (!(cumObj.total > 0)) return list[(Math.random() * list.length) | 0];
+    var r = Math.random() * cumObj.total;
+    var lo = 0, hi = cumObj.cum.length - 1;
+    while (lo < hi) {
+      var mid = (lo + hi) >>> 1;
+      if (cumObj.cum[mid] < r) lo = mid + 1;
+      else hi = mid;
+    }
+    return list[lo];
+  }
+
   function getWeightedPool(words, ctx) {
     var en = isEnglish();
     var preset = en ? 'en' : currentDrillPreset();
     var pKey = state.settings.layout + ':' + state.settings.mode + ':' +
-      preset + ':' + ctx.count + ':' + (ctx.weakest || '') + ':' + words.length;
+      preset + ':' + ctx.unlockedSig + ':' + (ctx.weakest || '') + ':' +
+      (ctx.recentList ? ctx.recentList.join('') : '') + ':' +
+      focusTierTag(ctx) + ':' + words.length;
     if (weightedPoolCache && weightedPoolCacheKey === pKey) return weightedPoolCache;
 
-    var pool = words;
-    /* Keybr strict unlocked-only filtering in All Adaptive mode: keep the
-       passage strictly inside unlocked letters whenever enough words exist. */
-    if (state.settings.mode === 'adaptive' &&
-        (en || preset === 'all')) {
-      var strictPool = [];
-      var nearPool = [];
-      for (var k = 0; k < words.length; k++) {
-        var lc = lockedCharCount(words[k], ctx.unlocked);
-        if (lc === 0) strictPool.push(words[k]);
-        else if (lc === 1) nearPool.push(words[k]);
-      }
-      if (strictPool.length >= 12) pool = strictPool;
-      else if (strictPool.length + nearPool.length >= 12) pool = strictPool.concat(nearPool);
-    }
-
-    var cum = new Array(pool.length);
-    var total = 0;
-    for (var i = 0; i < pool.length; i++) {
-      total += wordWeight(pool[i], ctx);
-      cum[i] = total;
-    }
-    weightedPoolCache = { pool: pool, cum: cum, total: total };
+    var part = partitionAdaptivePools(words, ctx);
+    var focusWeights = buildBaseWeights(part.focusPool, ctx, true);
+    var otherWeights = buildBaseWeights(part.otherPool, ctx, false);
+    var focusCum = buildCumFromBase(part.focusPool, focusWeights, null, 1);
+    var otherCum = buildCumFromBase(part.otherPool, otherWeights, null, 1);
+    weightedPoolCache = {
+      pool: part.pool,
+      focusPool: part.focusPool,
+      otherPool: part.otherPool,
+      focusWeights: focusWeights,
+      otherWeights: otherWeights,
+      focusCum: focusCum,
+      otherCum: otherCum,
+      focusShare: cappedFocusShare(ctx, part.focusPool.length)
+    };
     weightedPoolCacheKey = pKey;
     return weightedPoolCache;
   }
 
-  var recentPickedWords = [];
+  var recentPickedByLayout = {};
 
   function pickWord(avoid) {
     var words = activeWords();
     if (!words.length) return '';
+    var layout = state.settings.layout;
+    var recent = recentPickedByLayout[layout] || (recentPickedByLayout[layout] = []);
     var ctx = adaptiveContext();
     var wp = getWeightedPool(words, ctx);
-    var pool = wp.pool;
-    if (!pool.length) return '';
-    if (wp.total <= 0) return pool[(Math.random() * pool.length) | 0];
+    var useFocus = wp.focusPool.length > 0 && Math.random() < wp.focusShare;
+    var bucket = useFocus ? wp.focusCum : wp.otherCum;
+    if (!bucket.list.length) bucket = wp.focusCum.list.length ? wp.focusCum : wp.otherCum;
+    if (!bucket.list.length) return '';
 
-    /* Keybr-style sliding recency window + binary search on prefix sums:
-       prevents visibly repeating the same word within the same 2-3 line block. */
-    var maxRecent = Math.min(8, Math.max(0, pool.length - 1));
+    var maxRecent = Math.min(8, Math.max(0, bucket.list.length - 1));
     var chosen = '';
-    for (var attempt = 0; attempt < 12; attempt++) {
-      var r = Math.random() * wp.total;
-      var lo = 0, hi = pool.length - 1;
-      while (lo < hi) {
-        var mid = (lo + hi) >>> 1;
-        if (wp.cum[mid] < r) lo = mid + 1;
-        else hi = mid;
-      }
-      var cand = pool[lo];
-      if (cand !== avoid && (maxRecent === 0 || recentPickedWords.indexOf(cand) === -1)) {
+    for (var attempt = 0; attempt < 14; attempt++) {
+      var cand = sampleFromCum(bucket);
+      if (cand !== avoid && (maxRecent === 0 || recent.indexOf(cand) === -1)) {
         chosen = cand;
         break;
       }
       if (!chosen && cand !== avoid) chosen = cand;
     }
-    if (!chosen) chosen = pool[(Math.random() * pool.length) | 0];
-    recentPickedWords.push(chosen);
-    while (recentPickedWords.length > 8) recentPickedWords.shift();
+    if (!chosen) chosen = sampleFromCum(bucket);
+    recent.push(chosen);
+    while (recent.length > 8) recent.shift();
     return chosen;
   }
 
@@ -1985,6 +2432,7 @@
 
   var measureCtx = null;
   var measureNode = null;
+  var measureBatchNode = null;
   var measureCache = {};
   var measureCacheCount = 0;
   var MEASURE_CACHE_LIMIT = 2500;
@@ -2004,8 +2452,85 @@
     measureNode.style.fontSize = cs.fontSize;
     measureNode.style.fontFamily = cs.fontFamily;
     measureNode.style.letterSpacing = cs.letterSpacing;
+    if (measureBatchNode) {
+      measureBatchNode.style.fontStyle = cs.fontStyle;
+      measureBatchNode.style.fontWeight = cs.fontWeight;
+      measureBatchNode.style.fontSize = cs.fontSize;
+      measureBatchNode.style.fontFamily = cs.fontFamily;
+      measureBatchNode.style.letterSpacing = cs.letterSpacing;
+    }
     measureFontSynced = true;
     spaceWidthCached = 0;
+  }
+
+  /* Measure an array of words in ONE single DOM layout pass (eliminates
+     per-word Write->Read layout thrashing for shaped Devanagari text). */
+  function measureBatch(words) {
+    if (!words || !words.length) return;
+    if (isEnglish()) {
+      for (var ei = 0; ei < words.length; ei++) {
+        if (words[ei] && measureCache[words[ei]] == null) measure(words[ei]);
+      }
+      return;
+    }
+    var missing = [];
+    var seen = Object.create(null);
+    if (spaceWidthCached <= 0 && measureCache[' '] == null) {
+      missing.push(' ');
+      seen[' '] = true;
+    }
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i];
+      if (!w || measureCache[w] != null || seen[w]) continue;
+      seen[w] = true;
+      missing.push(w);
+    }
+    if (!missing.length) return;
+    if (missing.length === 1) {
+      measure(missing[0]);
+      return;
+    }
+    try {
+      if (!measureNode || !measureFontSynced) syncMeasureFont();
+      if (!measureBatchNode) {
+        measureBatchNode = document.createElement('div');
+        measureBatchNode.style.cssText = 'position:fixed;left:-9999px;top:0;' +
+          'white-space:pre;visibility:hidden;pointer-events:none;contain:layout style;';
+        measureBatchNode.style.fontStyle = measureNode.style.fontStyle;
+        measureBatchNode.style.fontWeight = measureNode.style.fontWeight;
+        measureBatchNode.style.fontSize = measureNode.style.fontSize;
+        measureBatchNode.style.fontFamily = measureNode.style.fontFamily;
+        measureBatchNode.style.letterSpacing = measureNode.style.letterSpacing;
+        document.body.appendChild(measureBatchNode);
+      }
+      if (measureCacheCount + missing.length >= MEASURE_CACHE_LIMIT) {
+        measureCache = {};
+        measureCacheCount = 0;
+      }
+      var frag = document.createDocumentFragment();
+      var spans = new Array(missing.length);
+      for (var j = 0; j < missing.length; j++) {
+        var sp = document.createElement('span');
+        sp.style.display = 'inline-block';
+        sp.textContent = missing[j];
+        spans[j] = sp;
+        frag.appendChild(sp);
+      }
+      measureBatchNode.textContent = '';
+      measureBatchNode.appendChild(frag);
+      /* Single forced layout for the entire batch of spans. */
+      for (var k = 0; k < spans.length; k++) {
+        var width = spans[k].getBoundingClientRect().width;
+        if (width > 0) {
+          measureCache[missing[k]] = width;
+          measureCacheCount++;
+          if (missing[k] === ' ') spaceWidthCached = width;
+        }
+      }
+      measureBatchNode.textContent = '';
+    } catch (e) {
+      for (var f = 0; f < missing.length; f++) measure(missing[f]);
+    }
   }
 
   var canvasFontCached = '';
@@ -2109,7 +2634,9 @@
       }
       if (wi) out.push(makeCluster(' '));
       NT.splitGraphemes(word).forEach(function (grapheme) {
-        out.push(makeCluster(grapheme, wordId));
+        var cl = makeCluster(grapheme, wordId);
+        cl._norm = true;
+        out.push(cl);
       });
     });
     return out;
@@ -2188,6 +2715,14 @@
     var words = [];
     var width = 0;
     var guard = 0;
+    if (!examSource) freshExamSource();
+    if (!examSource.words.length) {
+      var seedW = nextExamWord();
+      if (seedW) examSource.words.unshift(seedW);
+    }
+    if (!isEnglish() && examSource.words.length) {
+      measureBatch(examSource.words.slice(0, 24));
+    }
 
     while (width < budget && guard++ < 80) {
       var word = nextExamWord();
@@ -2316,6 +2851,9 @@
     var words = [];
     var width = 0;
     var guard = 0;
+    if (!isEnglish() && custom.words.length) {
+      measureBatch(custom.words.slice(custom.index, custom.index + 24));
+    }
 
     while (width < budget && guard++ < 120) {
       var word = nextCustomWord();
@@ -2353,13 +2891,43 @@
     var last = session ? session.lastWord : '';
     var guard = 0;
 
-    while (width < budget && guard++ < 240) {
-      var word = pickWord(last);
-      var add = measureWordAdd(word, words.length > 0);
-      if (words.length && width + add > budget) break;
-      words.push(word);
-      width += add;
-      last = word;
+    if (!isEnglish()) {
+      var preBatch = [];
+      var preLast = last;
+      for (var pb = 0; pb < 14; pb++) {
+        var pw = pickWord(preLast);
+        if (!pw) break;
+        preBatch.push(pw);
+        preLast = pw;
+      }
+      if (preBatch.length) measureBatch(preBatch);
+      for (var bi = 0; bi < preBatch.length; bi++) {
+        var bw = preBatch[bi];
+        var badd = measureWordAdd(bw, words.length > 0);
+        if (words.length && width + badd > budget) break;
+        words.push(bw);
+        width += badd;
+        last = bw;
+      }
+      if (width < budget && preBatch.length === 14) {
+        while (width < budget && guard++ < 220) {
+          var word2 = pickWord(last);
+          var add2 = measureWordAdd(word2, words.length > 0);
+          if (words.length && width + add2 > budget) break;
+          words.push(word2);
+          width += add2;
+          last = word2;
+        }
+      }
+    } else {
+      while (width < budget && guard++ < 240) {
+        var word = pickWord(last);
+        var add = measureWordAdd(word, words.length > 0);
+        if (words.length && width + add > budget) break;
+        words.push(word);
+        width += add;
+        last = word;
+      }
     }
     if (!words.length) words.push(pickWord(''));
     if (session) session.lastWord = words[words.length - 1];
@@ -2369,58 +2937,33 @@
   }
 
   var passageHistory = { items: [], index: -1 };
-  var recentRoundWords = [];
-  var lastRoundEndWord = '';
+  var recentRoundByLayout = {};
+  var lastRoundEndByLayout = {};
 
   function eligibleRoundPool(ctx) {
     var words = activeWords();
-    if (!words.length) return [];
+    if (!words.length) return { pool: [], focusPool: [], otherPool: [] };
     var en = isEnglish();
     var preset = en ? 'en' : currentDrillPreset();
     var key = state.settings.layout + ':' + state.settings.mode + ':' + preset +
-      ':' + ctx.count + ':' + words.length;
+      ':' + ctx.unlockedSig + ':' + (ctx.weakest || '') + ':' + words.length;
     if (eligiblePoolCache && eligiblePoolCacheKey === key) return eligiblePoolCache;
-    var result = words;
-    if (state.settings.mode === 'adaptive' && (en || preset === 'all')) {
-      var strictPool = [];
-      var nearPool = [];
-      for (var k = 0; k < words.length; k++) {
-        var lc = lockedCharCount(words[k], ctx.unlocked);
-        if (lc === 0) strictPool.push(words[k]);
-        else if (lc === 1) nearPool.push(words[k]);
-      }
-      if (strictPool.length >= 12) result = strictPool;
-      else if (strictPool.length + nearPool.length >= 12) result = strictPool.concat(nearPool);
-    }
+    var result = partitionAdaptivePools(words, ctx);
     eligiblePoolCache = result;
     eligiblePoolCacheKey = key;
     return result;
   }
 
-  function pickWeightedCandidate(candidates, ctx, recentSet) {
-    var total = 0, i, w, wt;
-    var weights = new Array(candidates.length);
-    for (i = 0; i < candidates.length; i++) {
-      w = candidates[i];
-      wt = wordWeight(w, ctx);
-      if (recentSet && recentSet[w]) wt *= 0.35;
-      weights[i] = wt;
-      total += wt;
-    }
-    if (total <= 0) return candidates[(Math.random() * candidates.length) | 0];
-    var r = Math.random() * total;
-    for (i = 0; i < candidates.length; i++) {
-      r -= weights[i];
-      if (r <= 0) return candidates[i];
-    }
-    return candidates[candidates.length - 1];
-  }
-
   function pickRoundWords() {
+    var wordsAll = activeWords();
+    if (!wordsAll.length) return [];
     var ctx = adaptiveContext();
-    var pool = eligibleRoundPool(ctx);
-    if (!pool.length) return [];
+    var wp = getWeightedPool(wordsAll, ctx);
+    var focusPool = wp.focusPool || [];
+    var otherPool = wp.otherPool || wp.pool || [];
+    if (!focusPool.length && !otherPool.length) return [];
 
+    var layout = state.settings.layout;
     var en = isEnglish();
     var minWords = en ? 18 : 12;
     var maxWords = en ? 22 : 16;
@@ -2428,138 +2971,132 @@
     var minUnits = en ? 110 : 90;
     var maxUnits = en ? 140 : 120;
 
+    var recentList = recentRoundByLayout[layout] || (recentRoundByLayout[layout] = []);
     var recentSet = {};
-    for (var ri = 0; ri < recentRoundWords.length; ri++) {
-      recentSet[recentRoundWords[ri]] = true;
+    for (var ri = 0; ri < recentList.length; ri++) {
+      recentSet[recentList[ri]] = true;
     }
 
-    var focusKey = ctx.weakest || '';
-    var n = pool.length;
-    var cumAll = new Array(n);
-    var hasFocusArr = new Array(n);
-    var unitLenArr = new Array(n);
-    var totalAll = 0;
-    var totalNoFocus = 0;
-    var nonFocusCount = 0;
-    for (var pi = 0; pi < n; pi++) {
-      var pw = pool[pi];
-      var wt = wordWeight(pw, ctx);
-      if (recentSet[pw]) wt *= 0.35;
-      totalAll += wt;
-      cumAll[pi] = totalAll;
-      var meta = getWordMeta(pw, en);
-      var hf = !!(focusKey && meta.uniq.indexOf(focusKey) !== -1);
-      hasFocusArr[pi] = hf;
-      if (!hf) { totalNoFocus += wt; nonFocusCount++; }
-      unitLenArr[pi] = meta.unitLen;
-    }
+    /* Adaptive recency penalty: gentle on small rare-key pools so a key with
+       only 10-20 words still hits full Keybr focus density every round. */
+    var focusRecentMult = focusPool.length >= 40 ? 0.25 : (focusPool.length >= 20 ? 0.45 : 0.7);
+    var otherRecentMult = otherPool.length >= 40 ? 0.25 : 0.5;
 
-    var cumNoFocus = null;
-    var noFocusIdx = null;
-    if (focusKey && nonFocusCount > 0 && nonFocusCount < n) {
-      cumNoFocus = new Array(nonFocusCount);
-      noFocusIdx = new Array(nonFocusCount);
-      var accNf = 0, nfi = 0;
-      for (var fi = 0; fi < n; fi++) {
-        if (!hasFocusArr[fi]) {
-          var wDelta = fi === 0 ? cumAll[0] : (cumAll[fi] - cumAll[fi - 1]);
-          accNf += wDelta;
-          cumNoFocus[nfi] = accNf;
-          noFocusIdx[nfi] = fi;
-          nfi++;
-        }
-      }
-    }
+    var focusCum = focusPool.length
+      ? buildCumFromBase(focusPool, wp.focusWeights, recentSet, focusRecentMult) : null;
+    var otherCum = otherPool.length
+      ? buildCumFromBase(otherPool, wp.otherWeights, recentSet, otherRecentMult) : null;
 
-    function sampleIndex(cum, tot) {
-      if (!(tot > 0)) return (Math.random() * cum.length) | 0;
-      var r = Math.random() * tot;
-      var lo = 0, hi = cum.length - 1;
-      while (lo < hi) {
-        var mid = (lo + hi) >>> 1;
-        if (cum[mid] < r) lo = mid + 1;
-        else hi = mid;
-      }
-      return lo;
-    }
+    var focusShare = focusCum ? wp.focusShare : 0;
+    var focusQuota = focusCum ? Math.round(targetWords * focusShare) : 0;
+    var otherQuota = targetWords - focusQuota;
 
     var words = [];
-    var usedInRound = {};
-    var usedCount = 0;
+    var focusUsed = {};
+    var focusUsedCount = 0;
+    var otherUsed = {};
+    var otherUsedCount = 0;
+    var focusPicked = 0;
+    var otherPicked = 0;
     var units = 0;
-    var focusCap = Math.max(1, Math.floor(targetWords * 0.6));
-    var focusUsed = 0;
-    var prev = lastRoundEndWord || (session ? session.lastWord : '');
+    var prev = lastRoundEndByLayout[layout] || (session ? session.lastWord : '');
     var guard = 0;
 
-    while (guard++ < 200) {
+    function drawFromBucket(cumObj, usedMap, usedCount, allowRepeatWrap) {
+      var list = cumObj.list;
+      var n = list.length;
+      if (!n) return { word: '', wrapped: false, idx: -1 };
+      var wrapped = false;
+      if (usedCount >= n) {
+        if (allowRepeatWrap) {
+          usedMap = {};
+          usedCount = 0;
+          wrapped = true;
+        } else {
+          return { word: '', wrapped: false, idx: -1 };
+        }
+      }
+      var picked = '';
+      for (var attempt = 0; attempt < 20; attempt++) {
+        var cand = sampleFromCum(cumObj);
+        if (!usedMap[cand] && cand !== prev) {
+          picked = cand;
+          break;
+        }
+      }
+      if (!picked) {
+        var bestW = -1;
+        for (var i = 0; i < n; i++) {
+          var w = list[i];
+          if (usedMap[w] || w === prev) continue;
+          var wDelta = i === 0 ? cumObj.cum[0] : (cumObj.cum[i] - cumObj.cum[i - 1]);
+          if (wDelta > bestW) { bestW = wDelta; picked = w; }
+        }
+      }
+      if (!picked) {
+        /* Only happens when n === 1 (e.g. ॐ / ।) or last remaining word === prev. */
+        if (n > 1) {
+          for (var j = 0; j < n; j++) {
+            if (list[j] !== prev) { picked = list[j]; break; }
+          }
+        }
+        if (!picked) picked = list[0];
+      }
+      return { word: picked, wrapped: wrapped };
+    }
+
+    while (guard++ < 220) {
       if (words.length >= maxWords) break;
       if (words.length >= targetWords && units >= minUnits) break;
       if (words.length >= minWords && units >= maxUnits) break;
 
-      if (usedCount >= n - 1) {
-        usedInRound = {};
-        usedCount = 0;
+      var wantFocus = false;
+      if (!focusCum) {
+        wantFocus = false;
+      } else if (!otherCum) {
+        wantFocus = true;
+      } else if (words.length < targetWords) {
+        var remFocus = focusQuota - focusPicked;
+        var remOther = otherQuota - otherPicked;
+        var remTotal = targetWords - words.length;
+        if (remFocus <= 0) wantFocus = false;
+        else if (remOther <= 0) wantFocus = true;
+        else wantFocus = Math.random() < (remFocus / remTotal);
+      } else {
+        wantFocus = Math.random() < focusShare;
       }
 
-      var capFocus = !!(focusKey && focusUsed >= focusCap && nonFocusCount > 0);
-      var pickedIdx = -1;
-      for (var attempt = 0; attempt < 16; attempt++) {
-        var idx = capFocus && cumNoFocus
-          ? noFocusIdx[sampleIndex(cumNoFocus, totalNoFocus)]
-          : sampleIndex(cumAll, totalAll);
-        var cand = pool[idx];
-        if (!usedInRound[cand] && cand !== prev) {
-          pickedIdx = idx;
-          break;
+      var chosen = '';
+      if (wantFocus && focusCum) {
+        var resF = drawFromBucket(focusCum, focusUsed, focusUsedCount, true);
+        if (resF.wrapped) { focusUsed = {}; focusUsedCount = 0; }
+        chosen = resF.word;
+        if (chosen) {
+          if (!focusUsed[chosen]) { focusUsed[chosen] = true; focusUsedCount++; }
+          focusPicked++;
+        }
+      } else if (otherCum) {
+        var resO = drawFromBucket(otherCum, otherUsed, otherUsedCount, true);
+        if (resO.wrapped) { otherUsed = {}; otherUsedCount = 0; }
+        chosen = resO.word;
+        if (chosen) {
+          if (!otherUsed[chosen]) { otherUsed[chosen] = true; otherUsedCount++; }
+          otherPicked++;
         }
       }
-
-      if (pickedIdx === -1) {
-        var fallback = [];
-        for (var i = 0; i < n; i++) {
-          var w = pool[i];
-          if (usedInRound[w] || w === prev) continue;
-          if (capFocus && hasFocusArr[i]) continue;
-          fallback.push(i);
-        }
-        if (!fallback.length && capFocus) {
-          for (var j = 0; j < n; j++) {
-            if (!usedInRound[pool[j]] && pool[j] !== prev) fallback.push(j);
-          }
-        }
-        if (!fallback.length) {
-          usedInRound = {};
-          usedCount = 0;
-          for (var k = 0; k < n; k++) {
-            if (pool[k] !== prev) fallback.push(k);
-          }
-          if (!fallback.length) fallback.push(0);
-        }
-        var bestF = fallback[0], bestW = -1;
-        for (var fb = 0; fb < fallback.length; fb++) {
-          var fi = fallback[fb];
-          var fwt = fi === 0 ? cumAll[0] : (cumAll[fi] - cumAll[fi - 1]);
-          if (fwt > bestW) { bestW = fwt; bestF = fi; }
-        }
-        pickedIdx = bestF;
-      }
-
-      var picked = pool[pickedIdx];
-      if (!picked) break;
-      words.push(picked);
-      if (!usedInRound[picked]) { usedInRound[picked] = true; usedCount++; }
-      if (hasFocusArr[pickedIdx]) focusUsed++;
-      prev = picked;
-      units += unitLenArr[pickedIdx];
+      if (!chosen) break;
+      words.push(chosen);
+      prev = chosen;
+      units += wordUnitLen(chosen, en);
     }
 
     if (words.length) {
-      lastRoundEndWord = words[words.length - 1];
-      recentRoundWords = recentRoundWords.concat(words);
-      if (recentRoundWords.length > 40) {
-        recentRoundWords = recentRoundWords.slice(recentRoundWords.length - 40);
+      lastRoundEndByLayout[layout] = words[words.length - 1];
+      recentList = recentList.concat(words);
+      if (recentList.length > 48) {
+        recentList = recentList.slice(recentList.length - 48);
       }
+      recentRoundByLayout[layout] = recentList;
     }
     return words;
   }
@@ -2567,35 +3104,52 @@
   var prefetchedRoundWords = null;
   var prefetchedRoundKey = '';
   var prefetchRoundTimer = 0;
+  var prefetchRoundIdle = 0;
 
   function roundPrefetchKey() {
     var ctx = adaptiveContext();
     return state.settings.layout + ':' + currentDrillPreset() + ':' +
-      ctx.count + ':' + (ctx.weakest || '');
+      ctx.unlockedSig + ':' + (ctx.weakest || '');
   }
 
-  function scheduleRoundPrefetch() {
+  function scheduleRoundPrefetch(prompt) {
     if (!isFiniteRound()) return;
     if (prefetchRoundTimer) clearTimeout(prefetchRoundTimer);
+    if (prefetchRoundIdle && window.cancelIdleCallback) {
+      window.cancelIdleCallback(prefetchRoundIdle);
+      prefetchRoundIdle = 0;
+    }
+    /* Never prefetch right in the middle of an active typing burst: run
+       promptly on round finish (while the user reads round stats before
+       pressing Enter), or after an idle pause when a new round starts. */
+    var delay = prompt ? 120 : 1400;
     prefetchRoundTimer = setTimeout(function () {
       prefetchRoundTimer = 0;
       if (!isFiniteRound()) return;
       var work = function () {
+        prefetchRoundIdle = 0;
         if (!isFiniteRound()) return;
+        if (!prompt && session && session.lastActivity &&
+            (performance.now() - session.lastActivity) < 900) {
+          scheduleRoundPrefetch(false);
+          return;
+        }
         var key = roundPrefetchKey();
         if (prefetchedRoundWords && prefetchedRoundKey === key) return;
         var words = pickRoundWords();
         if (words && words.length) {
-          /* Pre-warm word width cache during idle time so next round renders
-             with zero synchronous Devanagari DOM probe flushes. */
-          for (var i = 0; i < words.length; i++) measure(words[i]);
+          /* Batch-measure all words in one single layout pass during idle time. */
+          measureBatch(words);
           prefetchedRoundWords = words;
           prefetchedRoundKey = key;
         }
       };
-      if (window.requestIdleCallback) window.requestIdleCallback(work, { timeout: 1200 });
-      else work();
-    }, 350);
+      if (window.requestIdleCallback) {
+        prefetchRoundIdle = window.requestIdleCallback(work, { timeout: prompt ? 800 : 2000 });
+      } else {
+        work();
+      }
+    }, delay);
   }
 
   /* One finite Adaptive round: fixed Keybr-like word count (18–22 English,
@@ -2613,6 +3167,7 @@
     } else {
       words = pickRoundWords();
     }
+    if (words && words.length) measureBatch(words);
     if (session && words.length) session.lastWord = words[words.length - 1];
 
     var linesWords = [];
@@ -2718,7 +3273,8 @@
     paintedStyle: '',
     lastH: -1,
     edges: null,
-    instantRaf: 0
+    instantRaf: 0,
+    snapAt: 0
   };
 
   function ensureCaretEdges(caret) {
@@ -2854,6 +3410,7 @@
 
     if (snap) {
       caretAnim.active = true;
+      caretAnim.snapAt = performance.now();
       caret.classList.add('instant');
       paintCaretTarget(t, style);
       if (caretAnim.instantRaf) cancelAnimationFrame(caretAnim.instantRaf);
@@ -2864,6 +3421,11 @@
         });
       });
     } else {
+      if (caretAnim.instantRaf && (performance.now() - caretAnim.snapAt) >= 14) {
+        cancelAnimationFrame(caretAnim.instantRaf);
+        caretAnim.instantRaf = 0;
+        caret.classList.remove('instant');
+      }
       paintCaretTarget(t, style);
       markCaretTypingActive();
     }
@@ -3128,6 +3690,11 @@
     var pendingSep = null;
     var sepWidth = measure(' ');
     var chunks = wordChunks(gathered);
+    if (!isEnglish() && chunks.length) {
+      var chunkTexts = new Array(chunks.length);
+      for (var ct = 0; ct < chunks.length; ct++) chunkTexts[ct] = chunks[ct].text;
+      measureBatch(chunkTexts);
+    }
     var chunkLineStart = [];
 
     for (var ci = 0; ci < chunks.length; ci++) {
@@ -3326,9 +3893,9 @@
 
   function recordChars(cluster, ok, delta) {
     if (!cluster || cluster.text === ' ') return;
-    invalidateAdaptive();
+    invalidateAdaptive(true);
     var step = delta === -1 ? -1 : 1;
-    var norm = NT.normalize(cluster.text);
+    var norm = cluster._norm ? cluster.text : NT.normalize(cluster.text);
     if (!norm) return;
     var en = isEnglish();
     var seen = null;
@@ -4053,7 +4620,7 @@
     } else {
       showRoundToast(s, true);
     }
-    scheduleRoundPrefetch();
+    scheduleRoundPrefetch(true);
     scheduleSave();
   }
 
@@ -4352,6 +4919,7 @@
      while the learner is actually typing, never while idle with the tab
      open, and buckets minutes by local calendar date. */
   var lastPracticeTick = 0;
+  var lastPracticeSaveAt = 0;
   function accumulatePracticeTime() {
     var now = performance.now();
     if (lastPracticeTick && session && session.started && session.lastActivity &&
@@ -4361,7 +4929,10 @@
         if (!state.daily || typeof state.daily !== 'object') state.daily = {};
         var k = todayKey();
         state.daily[k] = Math.min(1440, (Number(state.daily[k]) || 0) + mins);
-        scheduleSave();
+        if (now - lastPracticeSaveAt > 5000) {
+          lastPracticeSaveAt = now;
+          scheduleSave();
+        }
       }
     }
     lastPracticeTick = now;
@@ -4476,8 +5047,24 @@
     scheduleFrameUI();
   }
 
+  var lastMetricsPaintAt = 0;
+
+  function syncAccStatTitle() {
+    if (!el.accStat || !session) return;
+    var examMode = isExam();
+    var s = liveStats();
+    var useLast = !examMode && lastRoundMetrics && (!session.started || s.ms <= 1500);
+    var accTitle = useLast
+      ? (lastRoundMetrics.correctKeys + '/' + lastRoundMetrics.keys + ' keys (last round)')
+      : s.keys
+        ? (session.correctKeys + '/' + s.keys + ' keys')
+        : 'this session';
+    if (el.accStat.title !== accTitle) el.accStat.title = accTitle;
+  }
+
   function updateMetrics() {
     if (!session) return;
+    lastMetricsPaintAt = performance.now();
     var examMode = isExam();
     var s = liveStats();
     var useLast = !examMode && lastRoundMetrics && (!session.started || s.ms <= 1500);
@@ -4501,13 +5088,8 @@
         : 'goal ' + target + ' wpm';
       if (el.speedStat.title !== speedTitle) el.speedStat.title = speedTitle;
     }
-    if (el.accStat) {
-      var accTitle = useLast
-        ? (lastRoundMetrics.correctKeys + '/' + lastRoundMetrics.keys + ' keys (last round)')
-        : s.keys
-          ? (session.correctKeys + '/' + s.keys + ' keys')
-          : 'this session';
-      if (el.accStat.title !== accTitle) el.accStat.title = accTitle;
+    if (el.accStat && (!session.started || awaitingRoundEnter)) {
+      syncAccStatTitle();
     }
 
     if (!isDefault()) {
@@ -4782,22 +5364,32 @@
     list.appendChild(frag);
   }
 
+  function viewportWidth() {
+    return document.documentElement.clientWidth || window.innerWidth || 1024;
+  }
+
+  function viewportHeight() {
+    return document.documentElement.clientHeight || window.innerHeight || 768;
+  }
+
   function positionProfilePop() {
     if (!el.profilePop || el.profilePop.hidden || !el.railProfileBtn) return;
+    var vw = viewportWidth();
+    var vh = viewportHeight();
     var rect = el.railProfileBtn.getBoundingClientRect();
     var w = el.profilePop.offsetWidth || 340;
     var h = el.profilePop.offsetHeight || 360;
     var left, top;
-    if (window.innerWidth >= 1024) {
-      left = Math.max(12, Math.min(window.innerWidth - w - 12, rect.left - w - 14));
-      top = Math.max(16, Math.min(window.innerHeight - h - 16, rect.top));
+    if (vw >= 1024) {
+      left = Math.max(12, Math.min(vw - w - 12, rect.left - w - 14));
+      top = Math.max(16, Math.min(vh - h - 16, rect.top));
     } else {
       var railEl = el.railProfileBtn.closest ? el.railProfileBtn.closest('.rail') : null;
       var anchorRect = railEl ? railEl.getBoundingClientRect() : rect;
-      left = Math.max(12, Math.min(window.innerWidth - w - 12, rect.left));
+      left = Math.max(12, Math.min(vw - w - 12, rect.left));
       top = anchorRect.bottom + 8;
-      if (top + h > window.innerHeight - 12) {
-        top = Math.max(12, window.innerHeight - h - 12);
+      if (top + h > vh - 12) {
+        top = Math.max(12, vh - h - 12);
       }
     }
     el.profilePop.style.left = left + 'px';
@@ -4998,8 +5590,15 @@
     });
   }
 
-  function writeStore() {
+  function writeStore(force) {
     saveIdleHandle = 0;
+    /* Avoid synchronous 60KB localStorage disk flush right in the middle of an
+       active typing burst on low-end storage; reschedule shortly instead. */
+    if (!force && session && session.lastActivity &&
+        (performance.now() - session.lastActivity) < 1200) {
+      scheduleSave();
+      return;
+    }
     pruneBigrams();
     var serialized = '';
     try {
@@ -5019,9 +5618,9 @@
     }
     saveTimer = setTimeout(function () {
       if (window.requestIdleCallback) {
-        saveIdleHandle = window.requestIdleCallback(writeStore, { timeout: 5000 });
+        saveIdleHandle = window.requestIdleCallback(function () { writeStore(false); }, { timeout: 5000 });
       } else {
-        writeStore();
+        writeStore(false);
       }
     }, 3000);
   }
@@ -5032,7 +5631,7 @@
       window.cancelIdleCallback(saveIdleHandle);
       saveIdleHandle = 0;
     }
-    writeStore();
+    writeStore(true);
   }
 
   /* ------------------------------------------------------------- char strip */
@@ -5040,6 +5639,7 @@
   function buildStrip() {
     el.charStrip.textContent = '';
     stripCells = {};
+    lastStripOverflowSig = '';
     currentCharList().forEach(function (ch) {
       var cell = document.createElement('div');
       cell.className = 'char locked';
@@ -5073,6 +5673,7 @@
   }
 
   var cachedStripWidth = 0;
+  var cachedStripGap = 7;
 
   function refreshStrip() {
     var active = activeChar();
@@ -5125,15 +5726,41 @@
     layoutStripOverflow(ctx, active);
   }
 
+  var lastStripOverflowSig = '';
+
   function layoutStripOverflow(ctxArg, activeArg) {
     if (!el.charStrip) return;
     var list = currentCharList();
     var total = list.length;
-    var w = cachedStripWidth || el.charStrip.clientWidth || 640;
-    cachedStripWidth = w;
-    var innerW = Math.max(40, w - 6); /* account for 3px horizontal padding */
-    var stride = 24; /* 20px tile + 4px gap */
-    var allFitOneRow = total * stride - 4 <= innerW;
+    var innerW = cachedStripWidth;
+    if (!innerW) {
+      var cs = window.getComputedStyle(el.charStrip);
+      var padL = parseFloat(cs.paddingLeft) || 0;
+      var padR = parseFloat(cs.paddingRight) || 0;
+      var colGap = parseFloat(cs.columnGap || cs.gap);
+      if (isFinite(colGap) && colGap >= 0) cachedStripGap = colGap;
+      innerW = Math.max(40, (el.charStrip.clientWidth || 640) - padL - padR);
+      cachedStripWidth = innerW;
+    }
+    var gap = cachedStripGap || 7;
+    var stride = 20 + gap; /* 20px tile + column gap */
+    var allFitOneRow = total * stride - gap <= innerW;
+    var expanded = !!state.settings.keysExpanded;
+    var ctx = (ctxArg && ctxArg.list) ? ctxArg : adaptiveContext();
+    /* Anchor overflow selection on the stable weakest/target key (which is
+       what .char.target highlights) rather than toggling tile visibility on
+       every caret move every 220ms. */
+    var focusCh = (ctx.weakest && stripCells[ctx.weakest]) ? ctx.weakest : '';
+    if (!focusCh) {
+      var active = typeof activeArg === 'string' ? activeArg : activeChar();
+      if (isEnglish() && active) active = active.toLowerCase();
+      if (active && stripCells[active]) focusCh = active;
+    }
+    var oSig = state.settings.layout + '|' + total + '|' + Math.round(innerW) + '|' +
+      gap + '|' + (allFitOneRow ? '1' : '0') + '|' + (expanded ? '1' : '0') + '|' +
+      ctx.count + '|' + focusCh;
+    if (oSig === lastStripOverflowSig) return;
+    lastStripOverflowSig = oSig;
 
     if (allFitOneRow) {
       for (var fi = 0; fi < total; fi++) {
@@ -5144,7 +5771,6 @@
       return;
     }
 
-    var expanded = !!state.settings.keysExpanded;
     if (expanded) {
       for (var ei = 0; ei < total; ei++) {
         var r2 = stripCells[list[ei]];
@@ -5159,14 +5785,9 @@
       return;
     }
 
-    var maxFit = Math.max(2, Math.floor((innerW + 4) / stride));
-    var ctx = (ctxArg && ctxArg.list) ? ctxArg : adaptiveContext();
-    var active = typeof activeArg === 'string' ? activeArg : activeChar();
-    if (isEnglish() && active) active = active.toLowerCase();
-    var focusCh = (active && stripCells[active]) ? active
-      : (ctx.weakest && stripCells[ctx.weakest] ? ctx.weakest : '');
+    var maxFit = Math.max(2, Math.floor((innerW + gap) / stride));
 
-    var visible = {};
+    var visible = Object.create(null);
     var visCount = 0;
     function addVis(ch) {
       if (!ch || visible[ch] || !stripCells[ch]) return;
@@ -5400,8 +6021,14 @@
   }
 
   function kbAvailable() {
+    var isPlaced = el.kbShell && el.kbShell.classList.contains('kb-placed');
+    if (isPlaced) {
+      var rail = railLeftEdge();
+      var rightEdge = rail != null ? (rail - KB_RAIL_GAP) : (viewportWidth() - KB_MARGIN);
+      return Math.max(280, rightEdge - KB_MARGIN);
+    }
     var host = el.kbShell ? el.kbShell.parentElement : null;
-    var avail = host ? host.clientWidth : (window.innerWidth - 32);
+    var avail = host ? host.clientWidth : (viewportWidth() - 32);
     return Math.max(280, avail);
   }
 
@@ -5485,14 +6112,14 @@
       state.settings.keyboardPos = clampKbPos(
         pos.x - (after.width - before.width) / 2,
         pos.y - (after.height - before.height) / 2);
-      applyKeyboardPosition();
+      applyKeyboardPosition(true);
     }
-    scheduleSave();
     if (!done) {
       kbZoomRaf = requestAnimationFrame(kbZoomFrame);
     } else {
       kbZoomTarget = null;
       kbZoomCurrent = null;
+      scheduleSave();
     }
   }
 
@@ -5508,6 +6135,28 @@
     if (!kbZoomRaf) kbZoomRaf = requestAnimationFrame(kbZoomFrame);
   }
 
+  function attachDragListeners(moveFn, endFn) {
+    if (window.PointerEvent) {
+      window.addEventListener('pointermove', moveFn);
+      window.addEventListener('pointerup', endFn);
+      window.addEventListener('pointercancel', endFn);
+    } else {
+      window.addEventListener('mousemove', moveFn);
+      window.addEventListener('mouseup', endFn);
+    }
+  }
+
+  function detachDragListeners(moveFn, endFn) {
+    if (window.PointerEvent) {
+      window.removeEventListener('pointermove', moveFn);
+      window.removeEventListener('pointerup', endFn);
+      window.removeEventListener('pointercancel', endFn);
+    } else {
+      window.removeEventListener('mousemove', moveFn);
+      window.removeEventListener('mouseup', endFn);
+    }
+  }
+
   function kbDragStart(e) {
     if (!el.kbShell || kbDrag) return;
     if (e.button != null && e.button !== 0) return;
@@ -5521,6 +6170,7 @@
     el.kbGrip.classList.add('dragging');
     document.body.classList.add('kb-resizing');
     cancelKbZoom(); /* grip drag is strictly 1:1, no interpolation tail */
+    attachDragListeners(kbDragMove, kbDragEnd);
   }
 
   function kbDragMove(e) {
@@ -5533,6 +6183,7 @@
     if (!kbDrag) return;
     var id = kbDrag.id;
     kbDrag = null;
+    detachDragListeners(kbDragMove, kbDragEnd);
     el.kbGrip.classList.remove('dragging');
     document.body.classList.remove('kb-resizing');
     try {
@@ -5559,28 +6210,31 @@
   /* On desktop the option rail is pinned to the right edge. A dragged
      keyboard must never slide underneath it, so the horizontal clamp stops
      short of the rail. */
+  var railElCached = null;
+
   function railLeftEdge() {
-    if (window.innerWidth < 1024) return null;
-    var rail = document.querySelector('.rail');
-    if (!rail || !rail.getBoundingClientRect().width) return null;
-    var left = rail.getBoundingClientRect().left;
-    return isFinite(left) ? left : null;
+    if (viewportWidth() < 1024) return null;
+    if (!railElCached) railElCached = document.querySelector('.rail');
+    if (!railElCached) return null;
+    var r = railElCached.getBoundingClientRect();
+    if (!r.width) return null;
+    return isFinite(r.left) ? r.left : null;
   }
 
-  function clampKbBox(x, y, w, h) {
-    var maxX = Math.max(KB_MARGIN, window.innerWidth - w - KB_MARGIN);
-    var rail = railLeftEdge();
+  function clampKbBoxCached(x, y, w, h, vw, vh, rail) {
+    var maxX = Math.max(KB_MARGIN, vw - w - KB_MARGIN);
     if (rail != null) {
       maxX = Math.min(maxX, Math.max(KB_MARGIN, rail - w - KB_RAIL_GAP));
     }
-    var maxY = Math.max(KB_MARGIN, window.innerHeight - h - KB_MARGIN);
-    /* Sub-pixel positions are kept: the centre-anchored zoom compensates by
-       half the per-frame size delta, and rounding here would eat that
-       compensation a fraction at a time and let the centre drift. */
+    var maxY = Math.max(KB_MARGIN, vh - h - KB_MARGIN);
     return {
       x: Math.min(maxX, Math.max(KB_MARGIN, x)),
       y: Math.min(maxY, Math.max(KB_MARGIN, y))
     };
+  }
+
+  function clampKbBox(x, y, w, h) {
+    return clampKbBoxCached(x, y, w, h, viewportWidth(), viewportHeight(), railLeftEdge());
   }
 
   function clampKbPos(x, y) {
@@ -5601,22 +6255,25 @@
       : 'Passage and keyboard are already centered';
   }
 
-  /* null position = the keyboard stays in normal document flow. */
-  function applyKeyboardPosition() {
+  /* null position = the keyboard stays in normal document flow.
+     commitClamp = true persists the clamped coordinates (drag, nudge, zoom);
+     false (window resize) clamps only the rendered position so expanding the
+     window restores the learner's original placement. */
+  function applyKeyboardPosition(commitClamp) {
     if (!el.kbShell) return;
     var pos = state.settings.keyboardPos;
     if (pos && typeof pos.x === 'number' && typeof pos.y === 'number') {
-      if (el.kbSection && !el.kbSection.style.minHeight) {
-        var kh = el.kbShell.offsetHeight;
-        if (kh) el.kbSection.style.minHeight = kh + 'px';
-      }
-      var c = clampKbPos(pos.x, pos.y);
-      state.settings.keyboardPos = c;
       el.kbShell.classList.add('kb-placed');
+      var c = clampKbPos(pos.x, pos.y);
+      if (commitClamp) state.settings.keyboardPos = c;
       el.kbShell.style.position = 'fixed';
       el.kbShell.style.left = c.x + 'px';
       el.kbShell.style.top = c.y + 'px';
       el.kbShell.style.margin = '0';
+      if (el.kbSection) {
+        var kh = el.kbShell.offsetHeight;
+        if (kh) el.kbSection.style.minHeight = kh + 'px';
+      }
     } else {
       el.kbShell.classList.remove('kb-placed');
       el.kbShell.style.position = '';
@@ -5676,8 +6333,16 @@
       offsetY: e.clientY - rect.top,
       originX: e.clientX,
       originY: e.clientY,
+      baseX: rect.left,
+      baseY: rect.top,
       width: rect.width,
       height: rect.height,
+      vw: viewportWidth(),
+      vh: viewportHeight(),
+      rail: railLeftEdge(),
+      raf: 0,
+      pendingX: rect.left,
+      pendingY: rect.top,
       moved: false
     };
 
@@ -5687,6 +6352,16 @@
         el.kbShell.setPointerCapture(e.pointerId);
       }
     } catch (err) { /* capture is best-effort */ }
+    attachDragListeners(kbMoveDrag, kbMoveEnd);
+  }
+
+  function flushKbMoveFrame() {
+    if (!kbMove) return;
+    kbMove.raf = 0;
+    if (!el.kbShell) return;
+    var tx = kbMove.pendingX - kbMove.baseX;
+    var ty = kbMove.pendingY - kbMove.baseY;
+    el.kbShell.style.transform = 'translate3d(' + tx + 'px,' + ty + 'px,0)';
   }
 
   function kbMoveDrag(e) {
@@ -5703,24 +6378,32 @@
       }
       el.kbShell.classList.add('kb-placed', 'kb-dragging');
       el.kbShell.style.position = 'fixed';
+      el.kbShell.style.left = kbMove.baseX + 'px';
+      el.kbShell.style.top = kbMove.baseY + 'px';
       el.kbShell.style.margin = '0';
       document.body.classList.add('kb-moving');
     } else if (kbTap && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
       kbTap = null;
     }
-    var c = clampKbBox(e.clientX - kbMove.offsetX, e.clientY - kbMove.offsetY,
-      kbMove.width, kbMove.height);
+    var c = clampKbBoxCached(e.clientX - kbMove.offsetX, e.clientY - kbMove.offsetY,
+      kbMove.width, kbMove.height, kbMove.vw, kbMove.vh, kbMove.rail);
     state.settings.keyboardPos = c;
-    el.kbShell.style.left = c.x + 'px';
-    el.kbShell.style.top = c.y + 'px';
+    kbMove.pendingX = c.x;
+    kbMove.pendingY = c.y;
+    if (!kbMove.raf) kbMove.raf = requestAnimationFrame(flushKbMoveFrame);
   }
 
   function kbMoveEnd() {
     if (!kbMove) return;
     var id = kbMove.id;
     var wasMoved = kbMove.moved;
+    if (kbMove.raf) cancelAnimationFrame(kbMove.raf);
     kbMove = null;
-    if (el.kbShell) el.kbShell.classList.remove('kb-dragging');
+    detachDragListeners(kbMoveDrag, kbMoveEnd);
+    if (el.kbShell) {
+      el.kbShell.style.transform = '';
+      el.kbShell.classList.remove('kb-dragging');
+    }
     document.body.classList.remove('kb-moving');
     try {
       if (el.kbShell && el.kbShell.releasePointerCapture && id != null) {
@@ -5728,14 +6411,14 @@
       }
     } catch (err) { /* ignore */ }
     if (wasMoved) {
-      applyKeyboardPosition();
+      applyKeyboardPosition(true);
       saveNow(); /* persist keyboardPos immediately after an intentional drag */
     }
   }
 
   function resetKeyboardPosition() {
     state.settings.keyboardPos = null;
-    applyKeyboardPosition();
+    applyKeyboardPosition(true);
     saveNow(); /* a recentre must survive an immediate reload */
   }
 
@@ -5746,7 +6429,7 @@
       pos = { x: rect.left, y: rect.top };
     }
     state.settings.keyboardPos = clampKbPos(pos.x + dx, pos.y + dy);
-    applyKeyboardPosition();
+    applyKeyboardPosition(true);
     scheduleSave();
   }
 
@@ -5775,24 +6458,27 @@
     return clampKbBox(x, y, w, h);
   }
 
-  function applyPassagePosition() {
+  /* commitClamp = true persists clamped coordinates (drag, nudge, zoom);
+     false (window resize) clamps only the rendered position so expanding the
+     window restores the learner's original placement. */
+  function applyPassagePosition(commitClamp) {
     var box = workspaceEl();
     if (!box) return;
     var pos = state.settings.passagePos;
     if (pos && typeof pos.x === 'number' && typeof pos.y === 'number') {
-      if (el.workspaceSlot && !el.workspaceSlot.style.minHeight) {
-        var wh = box.offsetHeight;
-        if (wh) el.workspaceSlot.style.minHeight = wh + 'px';
-      }
       passageCenterDy = 0;
       box.classList.add('workspace-placed');
       box.style.width = '';
       var c = clampPassagePos(pos.x, pos.y);
-      state.settings.passagePos = c;
+      if (commitClamp) state.settings.passagePos = c;
       box.style.position = 'fixed';
       box.style.left = c.x + 'px';
       box.style.top = c.y + 'px';
       box.style.margin = '0';
+      if (el.workspaceSlot) {
+        var wh = box.offsetHeight;
+        if (wh) el.workspaceSlot.style.minHeight = wh + 'px';
+      }
     } else {
       passageCenterDy = 0;
       box.classList.remove('workspace-placed');
@@ -5861,8 +6547,16 @@
       offsetY: e.clientY - rect.top,
       originX: e.clientX,
       originY: e.clientY,
+      baseX: rect.left,
+      baseY: rect.top,
       width: rect.width,
       height: rect.height,
+      vw: viewportWidth(),
+      vh: viewportHeight(),
+      rail: railLeftEdge(),
+      raf: 0,
+      pendingX: rect.left,
+      pendingY: rect.top,
       moved: false
     };
     if (e.cancelable) e.preventDefault();
@@ -5871,6 +6565,17 @@
         box.setPointerCapture(e.pointerId);
       }
     } catch (err) { /* capture is best-effort */ }
+    attachDragListeners(passageMoveDrag, passageMoveEnd);
+  }
+
+  function flushPassageMoveFrame() {
+    if (!passageMove) return;
+    passageMove.raf = 0;
+    var box = workspaceEl();
+    if (!box) return;
+    var tx = passageMove.pendingX - passageMove.baseX;
+    var ty = passageMove.pendingY - passageMove.baseY;
+    box.style.transform = 'translate3d(' + tx + 'px,' + ty + 'px,0)';
   }
 
   function passageMoveDrag(e) {
@@ -5890,7 +6595,8 @@
       if (box) {
         box.classList.add('workspace-placed', 'is-dragging');
         box.style.position = 'fixed';
-        box.style.top = '';
+        box.style.left = passageMove.baseX + 'px';
+        box.style.top = passageMove.baseY + 'px';
         box.style.margin = '0';
         box.style.width = '';
         passageMove.width = box.offsetWidth || passageMove.width;
@@ -5900,37 +6606,41 @@
     } else if (passageTap && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
       passageTap = null;
     }
-    var c = clampKbBox(e.clientX - passageMove.offsetX, e.clientY - passageMove.offsetY,
-      passageMove.width, passageMove.height);
+    var c = clampKbBoxCached(e.clientX - passageMove.offsetX, e.clientY - passageMove.offsetY,
+      passageMove.width, passageMove.height, passageMove.vw, passageMove.vh, passageMove.rail);
     state.settings.passagePos = c;
-    if (box) {
-      box.style.left = c.x + 'px';
-      box.style.top = c.y + 'px';
-    }
+    passageMove.pendingX = c.x;
+    passageMove.pendingY = c.y;
+    if (!passageMove.raf) passageMove.raf = requestAnimationFrame(flushPassageMoveFrame);
   }
 
   function passageMoveEnd() {
     if (!passageMove) return;
     var id = passageMove.id;
     var wasMoved = passageMove.moved;
+    if (passageMove.raf) cancelAnimationFrame(passageMove.raf);
     passageMove = null;
+    detachDragListeners(passageMoveDrag, passageMoveEnd);
     document.body.classList.remove('passage-moving');
     var box = workspaceEl();
-    if (box) box.classList.remove('is-dragging');
+    if (box) {
+      box.style.transform = '';
+      box.classList.remove('is-dragging');
+    }
     try {
       if (box && box.releasePointerCapture && id != null) {
         box.releasePointerCapture(id);
       }
     } catch (err) { /* ignore */ }
     if (wasMoved) {
-      applyPassagePosition();
+      applyPassagePosition(true);
       saveNow(); /* persist passagePos immediately after an intentional drag */
     }
   }
 
   function resetPassagePosition() {
     state.settings.passagePos = null;
-    applyPassagePosition();
+    applyPassagePosition(true);
     saveNow(); /* a recentre must survive an immediate reload */
   }
 
@@ -5943,7 +6653,7 @@
     }
     var pos = state.settings.passagePos;
     state.settings.passagePos = clampPassagePos(pos.x + dx, pos.y + dy);
-    applyPassagePosition();
+    applyPassagePosition(true);
     scheduleSave();
   }
 
@@ -5984,13 +6694,12 @@
     if (state.settings.passagePos) {
       var pos = state.settings.passagePos;
       state.settings.passagePos = clampPassagePos(pos.x - dw / 2, pos.y - dh / 2);
-      applyPassagePosition();
+      applyPassagePosition(true);
     } else {
       passageCenterDy -= dh / 2;
       box.style.position = 'relative';
       box.style.top = passageCenterDy + 'px';
     }
-    scheduleSave();
     if (!done) {
       fontZoomRaf = requestAnimationFrame(fontZoomFrame);
     } else {
@@ -6062,14 +6771,19 @@
     el.keyboard.classList.toggle('shift-state', on);
   }
 
+  var hintsCleared = false;
+
   function updateHints() {
     if (!state.settings.hints) {
+      if (hintsCleared) return;
+      hintsCleared = true;
       clearHints(false);
       if (el.keyboard.classList.contains('shift-state')) {
         el.keyboard.classList.remove('shift-state');
       }
       return;
     }
+    hintsCleared = false;
     var hint = nextHint();
     var hasTarget = !!(hint && hint.code && keyEls[hint.code]);
     var sig = state.settings.layout + '|' + (hint && hint.code ? hint.code : '') +
@@ -6282,17 +6996,37 @@
     if (el.roundToast && !el.roundToast.hidden) hideRoundToast();
   }
 
-  var keyFlashTimers = {};
+  var keyFlashActive = Object.create(null);
+  var keyFlashSweepTimer = 0;
+
+  function sweepKeyFlashes() {
+    keyFlashSweepTimer = 0;
+    var now = performance.now();
+    var nextAt = Infinity;
+    for (var code in keyFlashActive) {
+      var exp = keyFlashActive[code];
+      if (exp <= now) {
+        delete keyFlashActive[code];
+        var node = keyEls[code];
+        if (node) node.classList.remove('pressed');
+      } else if (exp < nextAt) {
+        nextAt = exp;
+      }
+    }
+    if (nextAt < Infinity) {
+      keyFlashSweepTimer = setTimeout(sweepKeyFlashes, Math.max(8, Math.ceil(nextAt - now)));
+    }
+  }
 
   function flashKey(code) {
+    if (!state.settings.hints) return;
     var node = keyEls[code];
     if (!node) return;
-    if (keyFlashTimers[code]) clearTimeout(keyFlashTimers[code]);
-    node.classList.add('pressed');
-    keyFlashTimers[code] = setTimeout(function () {
-      keyFlashTimers[code] = 0;
-      node.classList.remove('pressed');
-    }, 65);
+    if (!(code in keyFlashActive)) node.classList.add('pressed');
+    keyFlashActive[code] = performance.now() + 65;
+    if (!keyFlashSweepTimer) {
+      keyFlashSweepTimer = setTimeout(sweepKeyFlashes, 65);
+    }
   }
 
   function typeTraditional(keyId, code) {
@@ -6712,15 +7446,11 @@
     updatePassageNavUI();
     scheduleRoundPrefetch();
     if (el.textWindow && !(reducedMotionMql && reducedMotionMql.matches)) {
-      el.textWindow.classList.remove('passage-swap');
+      el.textWindow.classList.add('passage-swap');
       clearTimeout(passageSwapTimer);
-      requestAnimationFrame(function () {
-        if (!el.textWindow) return;
-        el.textWindow.classList.add('passage-swap');
-        passageSwapTimer = setTimeout(function () {
-          if (el.textWindow) el.textWindow.classList.remove('passage-swap');
-        }, 170);
-      });
+      passageSwapTimer = setTimeout(function () {
+        if (el.textWindow) el.textWindow.classList.remove('passage-swap');
+      }, 160);
     }
     scheduleSave();
   }
@@ -8077,7 +8807,7 @@
     el.hintsBtn.classList.toggle('off', !on);
     el.hintsBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     el.hintsBtn.setAttribute('aria-label', on ? 'Hide keyboard hints' : 'Show keyboard hints');
-    el.hintsBtn.title = on ? 'Hide keyboard hints' : 'Show keyboard hints';
+    el.hintsBtn.title = on ? 'Hide keyboard hints (Alt+H)' : 'Show keyboard hints (Alt+H)';
     if (el.hintsToggle) el.hintsToggle.setAttribute('aria-checked', on ? 'true' : 'false');
 
     if (!on) {
@@ -8182,7 +8912,7 @@
       el.themeTriggerPill.style.setProperty('--pill-text', meta.ink);
     }
     if (el.themeBtn) {
-      el.themeBtn.title = 'Theme · ' + meta.name + ' (Ctrl+Shift+P)';
+      el.themeBtn.title = 'Theme · ' + meta.name + ' (Alt+T / Ctrl+Shift+P)';
       el.themeBtn.setAttribute('aria-label', 'Theme: ' + meta.name);
     }
   }
@@ -8381,18 +9111,20 @@
     if (!themePicker.open || !el.themeModal || !el.themeBtn) return;
     var palette = el.themeModal.querySelector('.theme-palette');
     if (!palette) return;
+    var vw = viewportWidth();
+    var vh = viewportHeight();
     var rect = el.themeBtn.getBoundingClientRect();
     var w = palette.offsetWidth || 300;
     var h = palette.offsetHeight || 420;
     var left = rect.left - w - 8;
     var top = rect.bottom - h;
     if (left < 12) {
-      left = Math.max(12, Math.min(rect.left, window.innerWidth - w - 12));
+      left = Math.max(12, Math.min(rect.left, vw - w - 12));
       top = rect.bottom + 8;
     }
     if (top < 12) top = 12;
-    if (top + h > window.innerHeight - 12) {
-      top = Math.max(12, window.innerHeight - h - 12);
+    if (top + h > vh - 12) {
+      top = Math.max(12, vh - h - 12);
     }
     palette.style.left = left + 'px';
     palette.style.top = top + 'px';
@@ -8465,9 +9197,25 @@
     var items = filteredThemes();
     if (!items.length) return;
     var n = items.length;
-    themePicker.index = ((themePicker.index + step) % n + n) % n;
-    renderThemeList();
-    schedulePreview(items[themePicker.index]);      /* live preview */
+    var prev = themePicker.index;
+    var next = ((prev + step) % n + n) % n;
+    themePicker.index = next;
+    if (themeListItems.length === n) {
+      var prevLi = themeListItems[prev];
+      if (prevLi) {
+        prevLi.classList.remove('selected');
+        prevLi.setAttribute('aria-selected', 'false');
+      }
+      var nextLi = themeListItems[next];
+      if (nextLi) {
+        nextLi.classList.add('selected');
+        nextLi.setAttribute('aria-selected', 'true');
+        if (nextLi.scrollIntoView) nextLi.scrollIntoView({ block: 'nearest' });
+      }
+    } else {
+      renderThemeList();
+    }
+    schedulePreview(items[next]);      /* live preview */
   }
 
   function commitThemeSelection() {
@@ -9943,12 +10691,15 @@
 
   function positionPopover() {
     if (el.settingsPop.hidden) return;
+    var vw = viewportWidth();
+    var vh = viewportHeight();
     var rect = el.settingsBtn.getBoundingClientRect();
     var w = el.settingsPop.offsetWidth || 342;
     var h = el.settingsPop.offsetHeight || 300;
-    var left = Math.min(window.innerWidth - w - 12, Math.max(12, rect.right - w));
+    var left = Math.min(vw - w - 12, Math.max(12, rect.right - w));
     var top = rect.bottom + 8;
-    if (top + h > window.innerHeight - 12) top = Math.max(12, rect.top - h - 8);
+    if (top + h > vh - 12) top = Math.max(12, rect.top - h - 8);
+    if (top < 12) top = 12;
     el.settingsPop.style.left = left + 'px';
     el.settingsPop.style.top = top + 'px';
   }
@@ -9959,12 +10710,14 @@
     el.settingsPop.hidden = false;
     el.settingsBtn.setAttribute('aria-expanded', 'true');
     positionPopover();
+    window.addEventListener('scroll', positionPopover, { capture: true, passive: true });
   }
 
   function closeSettings() {
     if (el.settingsPop.hidden) return;
     el.settingsPop.hidden = true;
     el.settingsBtn.setAttribute('aria-expanded', 'false');
+    window.removeEventListener('scroll', positionPopover, { capture: true });
   }
 
   var FONT_MIN = 18;
@@ -10245,18 +10998,20 @@
     if (!el.soundModal || el.soundModal.hidden || !el.soundBtn) return;
     var palette = el.soundModal.querySelector('.sound-palette');
     if (!palette) return;
+    var vw = viewportWidth();
+    var vh = viewportHeight();
     var rect = el.soundBtn.getBoundingClientRect();
     var w = palette.offsetWidth || 296;
     var h = palette.offsetHeight || 340;
     var left = rect.left - w - 8;
     var top = rect.top - 12;
     if (left < 12) {
-      left = Math.max(12, Math.min(rect.left, window.innerWidth - w - 12));
+      left = Math.max(12, Math.min(rect.left, vw - w - 12));
       top = rect.bottom + 8;
     }
     if (top < 12) top = 12;
-    if (top + h > window.innerHeight - 12) {
-      top = Math.max(12, window.innerHeight - h - 12);
+    if (top + h > vh - 12) {
+      top = Math.max(12, vh - h - 12);
     }
     palette.style.left = left + 'px';
     palette.style.top = top + 'px';
@@ -10298,7 +11053,7 @@
     }
     if (el.soundRailToggle) {
       el.soundRailToggle.setAttribute('aria-checked', on ? 'true' : 'false');
-      el.soundRailToggle.title = on ? 'Mute typing sounds' : 'Enable typing sounds';
+      el.soundRailToggle.title = on ? 'Mute typing sounds (Alt+M)' : 'Enable typing sounds (Alt+M)';
       el.soundRailToggle.setAttribute('aria-label', on ? 'Mute typing sounds' : 'Enable typing sounds');
     }
     if (el.soundPopToggle) {
@@ -10307,8 +11062,8 @@
     if (el.soundBtn) {
       el.soundBtn.classList.toggle('sound-active', on);
       el.soundBtn.title = on
-        ? 'Typing sounds: ' + (SOUND_LABELS[profile] || profile) + ' (' + volPct + '%)'
-        : 'Typing sounds (Off)';
+        ? 'Typing sounds: ' + (SOUND_LABELS[profile] || profile) + ' (' + volPct + '%) (Alt+Shift+S)'
+        : 'Typing sounds (Off) (Alt+Shift+S)';
     }
     if (el.soundTriggerName) {
       el.soundTriggerName.textContent = on ? (SOUND_LABELS[profile] || profile) : 'Sound';
@@ -10552,15 +11307,38 @@
 
   var schedulePassageReflow = null;
   var resizeRaf = 0;
+  var resizeIdleTimer = 0;
 
   function onWindowResize() {
+    document.body.classList.add('window-resizing');
+    clearTimeout(resizeIdleTimer);
+    resizeIdleTimer = setTimeout(function () {
+      document.body.classList.remove('window-resizing');
+      /* Final crisp pass once dragging/fullscreen animation settles. */
+      applyKeyboardWidth();
+      applyKeyboardPosition(false);
+      applyPassagePosition(false);
+      measureLineCoords();
+      updateSmoothCaret(true);
+      if (state.settings.hints) {
+        measureKeyCoords();
+        lastHintSig = '';
+        updateHints();
+      }
+      if (schedulePassageReflow) schedulePassageReflow();
+    }, 140);
+
     if (resizeRaf) return;
     resizeRaf = requestAnimationFrame(function () {
       resizeRaf = 0;
       clearMeasureCache();
       applyKeyboardWidth();
-      applyKeyboardPosition();
-      applyPassagePosition();
+      applyKeyboardPosition(false);
+      applyPassagePosition(false);
+      cachedStripWidth = 0;
+      layoutStripOverflow();
+      measureLineCoords();
+      updateSmoothCaret(true);
       if (state.settings.hints) {
         measureKeyCoords();
         lastHintSig = '';
@@ -10569,23 +11347,29 @@
       positionPopover();
       positionProfilePop();
       positionThemePalette();
+      positionSoundPalette();
       if (schedulePassageReflow) schedulePassageReflow();
     });
   }
   window.addEventListener('resize', onWindowResize, { passive: true });
-  window.addEventListener('scroll', positionPopover, { capture: true, passive: true });
+  window.addEventListener('orientationchange', onWindowResize, { passive: true });
+  document.addEventListener('fullscreenchange', onWindowResize);
+  document.addEventListener('webkitfullscreenchange', onWindowResize);
+  if (window.visualViewport && window.visualViewport.addEventListener) {
+    window.visualViewport.addEventListener('resize', onWindowResize, { passive: true });
+  }
 
-  /* Resize grip: pointer events with a mouse fallback, plus keyboard nudges. */
+  if (el.accStat) {
+    el.accStat.addEventListener('pointerenter', syncAccStatTitle, { passive: true });
+  }
+
+  /* Resize grip: pointer events with a mouse fallback, plus keyboard nudges.
+     Move/end listeners are attached on demand during an active drag only. */
   if (el.kbGrip) {
     if (window.PointerEvent) {
       el.kbGrip.addEventListener('pointerdown', kbDragStart);
-      window.addEventListener('pointermove', kbDragMove);
-      window.addEventListener('pointerup', kbDragEnd);
-      window.addEventListener('pointercancel', kbDragEnd);
     } else {
       el.kbGrip.addEventListener('mousedown', kbDragStart);
-      window.addEventListener('mousemove', kbDragMove);
-      window.addEventListener('mouseup', kbDragEnd);
     }
     el.kbGrip.addEventListener('keydown', function (e) {
       var step = e.shiftKey ? 60 : 20;
@@ -10602,13 +11386,8 @@
   if (el.kbShell) {
     if (window.PointerEvent) {
       el.kbShell.addEventListener('pointerdown', kbMoveStart);
-      window.addEventListener('pointermove', kbMoveDrag);
-      window.addEventListener('pointerup', kbMoveEnd);
-      window.addEventListener('pointercancel', kbMoveEnd);
     } else {
       el.kbShell.addEventListener('mousedown', kbMoveStart);
-      window.addEventListener('mousemove', kbMoveDrag);
-      window.addEventListener('mouseup', kbMoveEnd);
     }
     /* Wheel over the keyboard resizes it instead of scrolling the page. */
     el.kbShell.addEventListener('wheel', kbWheel, { passive: false });
@@ -10646,13 +11425,8 @@
   if (el.topWorkspaceBox) {
     if (window.PointerEvent) {
       el.topWorkspaceBox.addEventListener('pointerdown', passageMoveStart);
-      window.addEventListener('pointermove', passageMoveDrag);
-      window.addEventListener('pointerup', passageMoveEnd);
-      window.addEventListener('pointercancel', passageMoveEnd);
     } else {
       el.topWorkspaceBox.addEventListener('mousedown', passageMoveStart);
-      window.addEventListener('mousemove', passageMoveDrag);
-      window.addEventListener('mouseup', passageMoveEnd);
     }
     el.topWorkspaceBox.addEventListener('wheel', passageWheel, { passive: false });
   }
@@ -10686,30 +11460,67 @@
     var passageTimer = 0;
 
     schedulePassageReflow = function () {
-      if (!el.textWindow) return;
+      if (!el.textWindow || fontZoomRaf) return;
       var w = el.textWindow.clientWidth;
       var fs = window.getComputedStyle(el.textWindow).fontSize;
       if (Math.abs(w - passageWidth) < 1 && fs === passageFont) return;
       passageWidth = w;
       passageFont = fs;
       clearMeasureCache();
+      measureLineCoords();
+      updateSmoothCaret(true);
       clearTimeout(passageTimer);
       passageTimer = setTimeout(function () {
         if (!session) return;
         clearMeasureCache();
         reflowLines();
-      }, 120);
+      }, 60);
     };
 
     if (window.ResizeObserver) {
       new ResizeObserver(schedulePassageReflow).observe(el.textWindow);
       if (el.charStrip) {
+        var stripRoRaf = 0;
         new ResizeObserver(function (entries) {
           if (entries && entries[0] && entries[0].contentRect) {
             cachedStripWidth = entries[0].contentRect.width;
+          } else {
+            cachedStripWidth = 0;
           }
-          layoutStripOverflow();
+          if (stripRoRaf) return;
+          stripRoRaf = requestAnimationFrame(function () {
+            stripRoRaf = 0;
+            if (!el.charStrip) return;
+            var cs = window.getComputedStyle(el.charStrip);
+            var colGap = parseFloat(cs.columnGap || cs.gap);
+            if (isFinite(colGap) && colGap >= 0) cachedStripGap = colGap;
+            layoutStripOverflow();
+          });
         }).observe(el.charStrip);
+      }
+      if (el.kbSection) {
+        var lastKbSectionWidth = el.kbSection.clientWidth;
+        var kbRoRaf = 0;
+        var pendingKbWidth = lastKbSectionWidth;
+        new ResizeObserver(function (entries) {
+          var w = (entries && entries[0] && entries[0].contentRect)
+            ? entries[0].contentRect.width
+            : (el.kbSection ? el.kbSection.clientWidth : 0);
+          pendingKbWidth = w;
+          if (kbRoRaf) return;
+          kbRoRaf = requestAnimationFrame(function () {
+            kbRoRaf = 0;
+            if (Math.abs(pendingKbWidth - lastKbSectionWidth) < 1) return;
+            lastKbSectionWidth = pendingKbWidth;
+            applyKeyboardWidth();
+            applyKeyboardPosition(false);
+            if (state.settings.hints) {
+              measureKeyCoords();
+              lastHintSig = '';
+              updateHints();
+            }
+          });
+        }).observe(el.kbSection);
       }
     }
   }
@@ -11064,6 +11875,115 @@
     if (themePicker.open || otherModalOpen()) return;
     e.preventDefault();
     openThemePicker();
+  }, true);
+
+  /* Quick rail-toggle shortcuts (keyed by physical e.code so they work on
+     Romanized Nepali, Traditional Nepali, and English alike):
+       Alt+H       — toggle Hints
+       Alt+I       — toggle Insights
+       Alt+S       — toggle Settings
+       Alt+M       — toggle typing Sound on/off
+       Alt+Shift+S — toggle Sound settings dialog
+       Alt+T       — toggle Theme picker (alongside Ctrl+Shift+P & Esc) */
+  function closeOtherToolOverlays(keep) {
+    if (keep !== 'settings' && el.settingsPop && !el.settingsPop.hidden) closeSettings();
+    if (keep !== 'insights' && el.insightsModal && !el.insightsModal.hidden) closeInsights();
+    if (keep !== 'sound' && el.soundModal && !el.soundModal.hidden) closeSoundPicker();
+    if (keep !== 'theme' && themePicker.open) closeThemePicker(false);
+    if (el.profilePop && !el.profilePop.hidden) closeProfilePop();
+  }
+
+  function hasBlockingNonToolModal() {
+    return (el.examModal && !el.examModal.hidden) ||
+      (el.customModal && !el.customModal.hidden) ||
+      (el.classicModal && !el.classicModal.hidden) ||
+      (el.customDoneModal && !el.customDoneModal.hidden);
+  }
+
+  window.addEventListener('keydown', function (e) {
+    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.isComposing || e.keyCode === 229) return;
+
+    var code = e.code;
+    var shift = !!e.shiftKey;
+
+    /* Allow Alt+T to close the theme picker even while #themeSearch is focused. */
+    if (!shift && code === 'KeyT' && themePicker.open) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeThemePicker(false);
+      return;
+    }
+
+    var active = document.activeElement;
+    var tag = active ? active.tagName : '';
+    if (active && active !== el.capture &&
+        (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active.isContentEditable)) {
+      return;
+    }
+
+    if (!shift && code === 'KeyH') {
+      e.preventDefault();
+      e.stopPropagation();
+      setHints(!state.settings.hints);
+      return;
+    }
+    if (!shift && code === 'KeyM') {
+      e.preventDefault();
+      e.stopPropagation();
+      state.settings.soundOn = state.settings.soundOn !== true;
+      if (state.settings.soundOn) ensureSound();
+      scheduleSave();
+      syncSoundUI();
+      if (state.settings.soundOn) playSound('key');
+      return;
+    }
+    if (hasBlockingNonToolModal()) return;
+
+    if (!shift && code === 'KeyI') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (el.insightsModal && !el.insightsModal.hidden) {
+        closeInsights();
+      } else {
+        closeOtherToolOverlays('insights');
+        openInsights();
+      }
+      return;
+    }
+    if (!shift && code === 'KeyS') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (el.settingsPop && !el.settingsPop.hidden) {
+        closeSettings();
+        try { el.capture.focus({ preventScroll: true }); } catch (err) {}
+      } else {
+        closeOtherToolOverlays('settings');
+        openSettings();
+      }
+      return;
+    }
+    if (shift && code === 'KeyS') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (el.soundModal && !el.soundModal.hidden) {
+        closeSoundPicker();
+      } else {
+        closeOtherToolOverlays('sound');
+        openSoundPicker();
+      }
+      return;
+    }
+    if (!shift && code === 'KeyT') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (themePicker.open) {
+        closeThemePicker(false);
+      } else {
+        closeOtherToolOverlays('theme');
+        openThemePicker();
+      }
+    }
   }, true);
 
   el.customPasteBtn.addEventListener('click', openCustomModal);
@@ -11597,7 +12517,9 @@
       if (exam.started && !exam.ended) tickExam();
       return;
     }
-    if (session.started && !metricsQueued) updateMetrics();
+    if (session.started && !metricsQueued && (performance.now() - lastMetricsPaintAt) >= 350) {
+      updateMetrics();
+    }
   }, PAUSE);
 
   /* Neplit opens in Keybr's state: the passage is blurred and waits for the

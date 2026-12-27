@@ -282,24 +282,46 @@
   /* Text helpers                                                     */
   /* ---------------------------------------------------------------- */
   var segmenter = null;
-  try {
-    segmenter = new Intl.Segmenter('ne', { granularity: 'grapheme' });
-  } catch (e) {
-    segmenter = null;
+  var segmenterInit = false;
+
+  function getSegmenter() {
+    if (segmenterInit) return segmenter;
+    segmenterInit = true;
+    try {
+      segmenter = new Intl.Segmenter('ne', { granularity: 'grapheme' });
+    } catch (e) {
+      segmenter = null;
+    }
+    return segmenter;
+  }
+
+  function isPlainAscii(s) {
+    for (var i = 0, n = s.length; i < n; i++) {
+      var c = s.charCodeAt(i);
+      if (c > 0x7E) return false;
+    }
+    return true;
   }
 
   function normalize(text) {
     var s = String(text == null ? '' : text);
+    if (!s || isPlainAscii(s)) return s;
     if (s.normalize) s = s.normalize('NFC');
-    return s.replace(/[\u200B-\u200D\uFEFF]/g, '');
+    if (s.indexOf('\u200B') !== -1 || s.indexOf('\u200C') !== -1 ||
+        s.indexOf('\u200D') !== -1 || s.indexOf('\uFEFF') !== -1) {
+      return s.replace(/[\u200B-\u200D\uFEFF]/g, '');
+    }
+    return s;
   }
 
   function splitGraphemes(text) {
     var s = normalize(text);
     if (!s) return [];
-    if (segmenter) {
+    if (isPlainAscii(s)) return s.split('');
+    var seg = getSegmenter();
+    if (seg) {
       var out = [];
-      var it = segmenter.segment(s);
+      var it = seg.segment(s);
       for (var part of it) out.push(part.segment);
       return out;
     }
