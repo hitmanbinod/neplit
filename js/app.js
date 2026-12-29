@@ -537,6 +537,7 @@
   function modeCode(mode) {
     if (mode === 'p' || mode === 'psc') return 'p';
     if (mode === 'c' || mode === 'custom') return 'c';
+    if (mode === 'd' || mode === 'default' || mode === 'classic') return 'd';
     return 'a';
   }
 
@@ -553,7 +554,7 @@
     var t = Number(isCompact ? row.t : row.ts);
     if (!isFinite(t) || t < 0) return null;
     var mRaw = isCompact ? row.m : row.mode;
-    if (isCompact && mRaw !== 'a' && mRaw !== 'p' && mRaw !== 'c') return null;
+    if (isCompact && mRaw !== 'a' && mRaw !== 'p' && mRaw !== 'c' && mRaw !== 'd') return null;
     var lRaw = isCompact ? row.l : row.layout;
     if (isCompact && lRaw !== 'r' && lRaw !== 't' && lRaw !== 'e') return null;
     var d = Number(isCompact ? row.d : (Number(row.minutes) || 0) * 60);
@@ -1313,7 +1314,7 @@
       var fullLabel = modTags.length ? (tierLabel + ' · ' + modTags.join(' + ')) : tierLabel;
       var statusText = running
         ? fullLabel
-        : fullLabel + (sec > 0 ? (modTags.length ? '' : ' · starts on first key') : ' · endless');
+        : fullLabel + (sec > 0 ? (modTags.length ? '' : ' · press Enter to start') : ' · endless');
       if (defaultUiCache.statusText !== statusText) {
         el.defaultStatus.textContent = statusText;
         defaultUiCache.statusText = statusText;
@@ -1451,10 +1452,13 @@
     el.capture.value = '';
     el.typingArea.classList.remove('exam-locked', 'unfocused', 'started');
     el.activateOverlay.classList.remove('hide');
+    if (el.textWindow) el.textWindow.classList.remove('focused');
+    if (document.activeElement === el.capture) {
+      try { el.capture.blur(); } catch (e) {}
+    }
     newText();
     syncDefaultUI();
     updateMetrics();
-    try { el.capture.focus({ preventScroll: true }); } catch (e) {}
   }
 
   function setDefaultTier(tier) {
@@ -5271,6 +5275,7 @@
   function historyModeLabel(code) {
     if (code === 'p') return 'PSC Exam';
     if (code === 'c') return 'Custom';
+    if (code === 'd') return 'Classic';
     return 'Practice';
   }
 
@@ -6878,7 +6883,8 @@
     if (el.textWindow && el.textWindow.classList.contains('focused')) return;
     try { el.capture.focus({ preventScroll: true }); } catch (e) {}
     if (el.textWindow) el.textWindow.classList.add('focused');
-    if (!isExam()) beginActivity();
+    if (el.typingArea) el.typingArea.classList.remove('unfocused');
+    if (el.activateOverlay) el.activateOverlay.classList.add('hide');
   }
 
   function beginActivity() {
@@ -7320,6 +7326,22 @@
       var awActive = document.activeElement;
       if (awActive && (awActive.tagName === 'BUTTON' || awActive.tagName === 'SELECT' ||
           (awActive.tagName === 'INPUT' && awActive.type === 'range'))) {
+        return;
+      }
+      e.preventDefault();
+      return;
+    }
+
+    /* Require explicit Enter (or click) to activate an unfocused passage
+       before accepting any typing keys, across every mode. */
+    if (el.textWindow && !el.textWindow.classList.contains('focused')) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        activatePassage();
+        return;
+      }
+      if (e.key === 'Shift' || e.key === 'ShiftLeft' || e.key === 'ShiftRight') {
+        setShiftHeld(true);
         return;
       }
       e.preventDefault();
@@ -12421,6 +12443,7 @@
     if (!value) return;
     el.capture.value = '';
     if (awaitingRoundEnter) return;
+    if (el.textWindow && !el.textWindow.classList.contains('focused')) return;
     if (isExam() && exam.ended) return;
     if (lastKeydownHandled && (performance.now() - lastKeydownHandled.at) < 80) {
       var prevText = lastKeydownHandled.text;
@@ -12522,7 +12545,6 @@
   }, PAUSE);
 
   /* Neplit opens in Keybr's state: the passage is blurred and waits for the
-     learner to click it or press Enter. Typing any character focuses it
-     straight away, so nothing is lost for fast typists. */
+     learner to click it or press Enter before any typing key starts a session. */
 
 })();
