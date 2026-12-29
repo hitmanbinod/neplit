@@ -1169,8 +1169,7 @@
 
   var defaultCarryWords = [];
 
-  function pickDefaultWord() {
-    if (defaultCarryWords.length) return defaultCarryWords.shift();
+  function pickFreshDefaultWord() {
     if (defaultReplayWords && defaultReplayIdx < defaultReplayWords.length) {
       return defaultReplayWords[defaultReplayIdx++];
     }
@@ -1198,6 +1197,11 @@
     return w;
   }
 
+  function pickDefaultWord() {
+    if (defaultCarryWords.length) return defaultCarryWords.shift();
+    return pickFreshDefaultWord();
+  }
+
   function makeDefaultLine() {
     var budget = lineBudget();
     var words = [];
@@ -1207,18 +1211,13 @@
       if (defaultReplayWords && defaultReplayIdx < defaultReplayWords.length) {
         measureBatch(defaultReplayWords.slice(defaultReplayIdx, defaultReplayIdx + 24));
       } else {
-        var pre = [];
-        while (defaultCarryWords.length < 18) {
-          var pw = pickDefaultWord();
+        var needed = 18 - defaultCarryWords.length;
+        for (var pIdx = 0; pIdx < needed; pIdx++) {
+          var pw = pickFreshDefaultWord();
           if (!pw) break;
-          pre.push(pw);
+          defaultCarryWords.push(pw);
         }
-        if (pre.length) {
-          measureBatch(pre);
-          for (var pi = 0; pi < pre.length; pi++) defaultCarryWords.push(pre[pi]);
-        } else if (defaultCarryWords.length) {
-          measureBatch(defaultCarryWords);
-        }
+        if (defaultCarryWords.length) measureBatch(defaultCarryWords);
       }
     }
     while (width < budget && guard++ < 240) {
