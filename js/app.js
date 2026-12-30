@@ -1359,6 +1359,53 @@
     }
   }
 
+  function focusCaptureReady() {
+    if (!el.capture) return;
+    try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+    if (el.textWindow) el.textWindow.classList.add('focused');
+    if (el.typingArea) el.typingArea.classList.remove('unfocused');
+    if (el.activateOverlay) el.activateOverlay.classList.add('hide');
+  }
+
+  function focusResultModalCard(modal) {
+    if (!modal) return;
+    var active = document.activeElement;
+    if (active && active.blur) {
+      try { active.blur(); } catch (e) {}
+    }
+    var card = modal.querySelector('.exam-card');
+    if (card) {
+      if (!card.hasAttribute('tabindex')) card.setAttribute('tabindex', '-1');
+      try { card.focus({ preventScroll: true }); } catch (e) {}
+    }
+  }
+
+  function handleResultModalKey(e, modal, onEnter) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (modal === el.examModal) hideExamModal();
+      else if (modal === el.classicModal) hideClassicModal();
+      else if (modal === el.customDoneModal) hideCustomDoneModal();
+      return;
+    }
+    if (e.key === 'Tab' || e.key === 'Shift' || e.key === 'ShiftLeft' || e.key === 'ShiftRight') {
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (e.repeat) { e.preventDefault(); return; }
+      var active = document.activeElement;
+      if (active && active.tagName === 'BUTTON' && modal && modal.contains(active)) {
+        return;
+      }
+      e.preventDefault();
+      onEnter();
+      return;
+    }
+    /* Block Space and every other key so completing a session never
+       accidentally activates a focused button or starts a new test. */
+    e.preventDefault();
+  }
+
   function hideClassicModal() {
     if (!el.classicModal || el.classicModal.hidden) return;
     el.classicModal.hidden = true;
@@ -1425,13 +1472,13 @@
       el.classicModal.hidden = false;
       document.body.classList.add('modal-open');
       updateMetrics();
-      setTimeout(function () { try { el.classicNewTest.focus(); } catch (e) {} }, 20);
+      setTimeout(function () { focusResultModalCard(el.classicModal); }, 20);
       return;
     }
     updateMetrics();
   }
 
-  function resetDefault(replay) {
+  function resetDefault(replay, opts) {
     hideClassicModal();
     hideCustomDoneModal();
     recentDefaultWords = [];
@@ -1452,13 +1499,17 @@
     el.capture.value = '';
     el.typingArea.classList.remove('exam-locked', 'unfocused', 'started');
     el.activateOverlay.classList.remove('hide');
-    if (el.textWindow) el.textWindow.classList.remove('focused');
-    if (document.activeElement === el.capture) {
-      try { el.capture.blur(); } catch (e) {}
-    }
     newText();
     syncDefaultUI();
     updateMetrics();
+    if (opts && opts.focus) {
+      focusCaptureReady();
+    } else {
+      if (el.textWindow) el.textWindow.classList.remove('focused');
+      if (document.activeElement === el.capture) {
+        try { el.capture.blur(); } catch (e) {}
+      }
+    }
   }
 
   function setDefaultTier(tier) {
@@ -7232,7 +7283,7 @@
     if (e.isComposing || e.keyCode === 229) return;
 
     if (!el.examModal.hidden) {
-      if (e.key === 'Escape') { e.preventDefault(); hideExamModal(); }
+      handleResultModalKey(e, el.examModal, function () { resetExam({ focus: true }); });
       return;
     }
 
@@ -7242,12 +7293,12 @@
     }
 
     if (el.classicModal && !el.classicModal.hidden) {
-      if (e.key === 'Escape') { e.preventDefault(); hideClassicModal(); }
+      handleResultModalKey(e, el.classicModal, function () { resetDefault(false, { focus: true }); });
       return;
     }
 
     if (!el.customDoneModal.hidden) {
-      if (e.key === 'Escape') { e.preventDefault(); hideCustomDoneModal(); }
+      handleResultModalKey(e, el.customDoneModal, function () { retryCustom({ focus: true }); });
       return;
     }
 
@@ -7278,20 +7329,59 @@
       return;
     }
 
-    /* The exam is locked once the clock reaches zero. Keep modal buttons
-       keyboard-operable, but ignore typing keys. */
-    if (isExam() && exam.ended) return;
+    /* Once a session finishes (even after closing the result modal), only
+       Enter starts a new session; Space and all other typing keys are ignored. */
+    if (isExam() && exam.ended) {
+      if (e.key === 'Enter' && !e.repeat) {
+        var exAct = document.activeElement;
+        if (exAct && (exAct.tagName === 'BUTTON' || exAct.tagName === 'SELECT' ||
+            (exAct.tagName === 'INPUT' && exAct.type === 'range'))) return;
+        e.preventDefault();
+        resetExam({ focus: true });
+        return;
+      }
+      if (e.key !== 'Tab' && e.key !== 'Shift' && e.key !== 'ShiftLeft' && e.key !== 'ShiftRight') {
+        e.preventDefault();
+      }
+      return;
+    }
     if (isExam() && exam.started && !exam.ended && performance.now() >= exam.deadline) {
       finishExam();
       return;
     }
-    if (isCustom() && custom.finished) return;
+    if (isCustom() && custom.finished) {
+      if (e.key === 'Enter' && !e.repeat) {
+        var cuAct = document.activeElement;
+        if (cuAct && (cuAct.tagName === 'BUTTON' || cuAct.tagName === 'SELECT' ||
+            (cuAct.tagName === 'INPUT' && cuAct.type === 'range'))) return;
+        e.preventDefault();
+        retryCustom({ focus: true });
+        return;
+      }
+      if (e.key !== 'Tab' && e.key !== 'Shift' && e.key !== 'ShiftLeft' && e.key !== 'ShiftRight') {
+        e.preventDefault();
+      }
+      return;
+    }
     if (isCustom() && customTimeSeconds() > 0 && custom.started && !custom.finished &&
         performance.now() >= custom.deadline) {
       finishCustom();
       return;
     }
-    if (isDefault() && defaultTest.finished) return;
+    if (isDefault() && defaultTest.finished) {
+      if (e.key === 'Enter' && !e.repeat) {
+        var dfAct = document.activeElement;
+        if (dfAct && (dfAct.tagName === 'BUTTON' || dfAct.tagName === 'SELECT' ||
+            (dfAct.tagName === 'INPUT' && dfAct.type === 'range'))) return;
+        e.preventDefault();
+        resetDefault(false, { focus: true });
+        return;
+      }
+      if (e.key !== 'Tab' && e.key !== 'Shift' && e.key !== 'ShiftLeft' && e.key !== 'ShiftRight') {
+        e.preventDefault();
+      }
+      return;
+    }
     if (isDefault() && defaultTimeSeconds() > 0 && defaultTest.started && !defaultTest.finished &&
         performance.now() >= defaultTest.deadline) {
       finishDefault();
@@ -7316,6 +7406,7 @@
     if (awaitingRoundEnter) {
       if (e.key === 'Enter') {
         e.preventDefault();
+        if (e.repeat) return;
         startNextRoundAfterEnter();
         return;
       }
@@ -7679,12 +7770,7 @@
 
     el.examModal.hidden = false;
     document.body.classList.add('modal-open');
-    setTimeout(function () {
-      try {
-        if (el.examNewPassage) el.examNewPassage.focus();
-        else el.examRetry.focus();
-      } catch (e) {}
-    }, 20);
+    setTimeout(function () { focusResultModalCard(el.examModal); }, 20);
   }
 
   function finishExam() {
@@ -7753,6 +7839,14 @@
     syncDrillUI();
     syncExamPresetUI();
     updateMetrics();
+    if (opts && opts.focus) {
+      focusCaptureReady();
+    } else {
+      if (el.textWindow) el.textWindow.classList.remove('focused');
+      if (document.activeElement === el.capture) {
+        try { el.capture.blur(); } catch (e) {}
+      }
+    }
   }
 
   function showExamResult() {
@@ -8423,7 +8517,7 @@
     } else if (custom.finished) {
       el.customDoneModal.hidden = false;
       document.body.classList.add('modal-open');
-      setTimeout(function () { try { el.customRetry.focus(); } catch (e) {} }, 20);
+      setTimeout(function () { focusResultModalCard(el.customDoneModal); }, 20);
       return;
     }
     try { el.capture.focus({ preventScroll: true }); } catch (e) {}
@@ -8494,7 +8588,7 @@
     return false;
   }
 
-  function retryCustom() {
+  function retryCustom(opts) {
     if (!custom.rawWords.length) return;
     custom.words = custom.shuffle ? shuffleWordList(custom.rawWords) : custom.rawWords.slice();
     custom.index = 0;
@@ -8507,7 +8601,14 @@
     el.activateOverlay.classList.remove('hide');
     newText();
     updateMetrics();
-    try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+    if (opts && opts.focus) {
+      focusCaptureReady();
+    } else {
+      if (el.textWindow) el.textWindow.classList.remove('focused');
+      if (document.activeElement === el.capture) {
+        try { el.capture.blur(); } catch (e) {}
+      }
+    }
   }
 
   function finishCustom() {
@@ -8551,7 +8652,7 @@
     if (el.customDoneNext) el.customDoneNext.hidden = savedCustomTexts().length < 2;
     document.body.classList.add('modal-open');
     updateMetrics();
-    setTimeout(function () { try { el.customRetry.focus(); } catch (e) {} }, 20);
+    setTimeout(function () { focusResultModalCard(el.customDoneModal); }, 20);
   }
 
   function chooseExamSeconds(seconds) {
@@ -12123,7 +12224,7 @@
     });
   }
   el.customStart.addEventListener('click', startCustomSession);
-  el.customRetry.addEventListener('click', retryCustom);
+  el.customRetry.addEventListener('click', function () { retryCustom({ focus: true }); });
   if (el.customDoneClose) {
     el.customDoneClose.addEventListener('click', hideCustomDoneModal);
   }
@@ -12133,8 +12234,8 @@
     });
   }
   if (el.classicClose) el.classicClose.addEventListener('click', hideClassicModal);
-  if (el.classicNewTest) el.classicNewTest.addEventListener('click', function () { resetDefault(false); });
-  if (el.classicRetry) el.classicRetry.addEventListener('click', function () { resetDefault(true); });
+  if (el.classicNewTest) el.classicNewTest.addEventListener('click', function () { resetDefault(false, { focus: true }); });
+  if (el.classicRetry) el.classicRetry.addEventListener('click', function () { resetDefault(true, { focus: true }); });
   if (el.classicAdaptive) el.classicAdaptive.addEventListener('click', function () { setMode('adaptive'); });
   if (el.classicModal) {
     el.classicModal.addEventListener('pointerdown', function (e) {
@@ -12362,13 +12463,11 @@
   el.examClose.addEventListener('click', hideExamModal);
   if (el.examNewPassage) {
     el.examNewPassage.addEventListener('click', function () {
-      resetExam();
-      try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+      resetExam({ focus: true });
     });
   }
   el.examRetry.addEventListener('click', function () {
-    resetExam({ replay: true });
-    try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+    resetExam({ replay: true, focus: true });
   });
   el.examAdaptive.addEventListener('click', function () {
     setMode('adaptive');
@@ -12445,6 +12544,8 @@
     if (awaitingRoundEnter) return;
     if (el.textWindow && !el.textWindow.classList.contains('focused')) return;
     if (isExam() && exam.ended) return;
+    if (isCustom() && custom.finished) return;
+    if (isDefault() && defaultTest.finished) return;
     if (lastKeydownHandled && (performance.now() - lastKeydownHandled.at) < 80) {
       var prevText = lastKeydownHandled.text;
       if (!prevText || value === prevText || (prevText === ' ' && value === ' ')) {
