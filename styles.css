@@ -4769,9 +4769,9 @@ html.theme-fading body {
   --stage-max: calc(860px + 1cm);
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
-  gap: 28px;
+  gap: 20px;
   width: 100%;
   /* Dead-center on wide viewports (>= 1306px); smoothly glide leftward below
      that so the typing area and keyboard stay roomy instead of collapsing
@@ -4782,8 +4782,8 @@ html.theme-fading body {
   min-height: 100dvh;
   position: relative;
   margin-inline: auto;
-  padding-top: 48px;
-  padding-bottom: 24px;
+  padding-top: clamp(56px, 8vh, 88px);
+  padding-bottom: 32px;
   padding-right: max(204px, calc((100% - var(--stage-max)) / 2));
   padding-left: clamp(20px, calc(100% - var(--stage-max) - 204px), calc((100% - var(--stage-max)) / 2));
 }
@@ -6343,7 +6343,6 @@ body[data-space-dots="dash"] .g.space::before {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   contain: layout style;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 34%, transparent);
 }
 
 /* Keybr's unfocused passage: the text sits back behind a soft blur until the
