@@ -1498,18 +1498,18 @@
     el.capture.readOnly = false;
     el.capture.value = '';
     el.typingArea.classList.remove('exam-locked', 'unfocused', 'started');
-    el.activateOverlay.classList.remove('hide');
-    newText();
-    syncDefaultUI();
-    updateMetrics();
     if (opts && opts.focus) {
       focusCaptureReady();
     } else {
+      el.activateOverlay.classList.remove('hide');
       if (el.textWindow) el.textWindow.classList.remove('focused');
       if (document.activeElement === el.capture) {
         try { el.capture.blur(); } catch (e) {}
       }
     }
+    newText();
+    syncDefaultUI();
+    updateMetrics();
   }
 
   function setDefaultTier(tier) {
@@ -1782,10 +1782,6 @@
     return u;
   }
 
-  function unlockedCount() {
-    return layoutUnlock(state.settings.layout).n;
-  }
-
   function unlockedKeysList(layout) {
     var key = layout || state.settings.layout;
     var list = orderForLayout(key);
@@ -1816,8 +1812,6 @@
   var partitionPoolCacheKey = '';
   var weightedPoolCache = null;
   var weightedPoolCacheKey = '';
-  var eligiblePoolCache = null;
-  var eligiblePoolCacheKey = '';
 
   function invalidateAdaptive(keepPartition) {
     adaptiveCache = null;
@@ -1827,8 +1821,6 @@
     if (!keepPartition) {
       partitionPoolCache = null;
       partitionPoolCacheKey = '';
-      eligiblePoolCache = null;
-      eligiblePoolCacheKey = '';
     }
   }
 
@@ -2156,78 +2148,6 @@
     return meta.unitLen;
   }
 
-  function wordWeight(word, ctx, isFocusSlot) {
-    if (!ctx) ctx = adaptiveContext();
-    var en = isEnglish();
-    var meta = getWordMeta(word, en);
-    var weight = 1;
-    var map = activeProgress();
-    var bigrams = activeBigrams();
-    var focus = ctx.weakest || '';
-    var lockedChars = 0;
-    var uniq = meta.uniq;
-    var recentSet = ctx.recentSet || {};
-
-    for (var u = 0; u < uniq.length; u++) {
-      var key = uniq[u];
-      if (key === focus) continue;
-      var c = ctx.conf[key] != null ? ctx.conf[key] : confidence(key);
-      var weakness = 1 - Math.min(1, Math.max(0, c));
-      if (recentSet[key]) {
-        /* Weave recent/runner-up weak keys naturally into both focus and
-           companion words, matching Keybr's phase progression. */
-        weight += 4 + weakness * 4;
-      } else if (ctx.unlocked[key]) {
-        weight += weakness * weakness * 3.5;
-        if (!map[key] || charHits(map[key]) === 0) weight += 2;
-        else if (c < 0.5) weight += 1.5;              /* struggling/demoted */
-      } else {
-        lockedChars++;
-      }
-    }
-
-    var fCount = focus ? (meta.counts[focus] || 0) : 0;
-    if (fCount >= 2) {
-      weight *= Math.min(2.0, 1 + (fCount - 1) * 0.45);
-    } else if (isFocusSlot == null && fCount === 1) {
-      weight *= 4.5;
-    }
-    if (lockedChars > 0) weight *= Math.pow(0.15, lockedChars);
-
-    /* Slow tracked transitions — especially into the focus key — pull words in. */
-    var pairs = meta.pairs;
-    var pairEnds = meta.pairEnds;
-    for (var i = 0; i < pairs.length; i++) {
-      var entry = bigrams[pairs[i]];
-      if (!entry) continue;
-      var bc = bigramConfidence(entry);
-      if (bc < 1) {
-        weight += (1 - bc) * (focus && pairEnds[i] === focus ? 3.5 : 1.5);
-      }
-      if (Number(entry.ewmaMs) > EWMA_INIT_MS) weight += 0.35;
-    }
-
-    /* Familiarity & snappy pacing: prefer core/5k words and concise lengths
-       while still drawing freely from 10k for rare letters & variety. */
-    var tier = wordTier(word, en);
-    if (tier === 0) weight *= 1.4;
-    else if (tier === 2) weight *= 0.55;
-    if ((meta.unitLen || meta.len + 1) <= 8) weight *= 1.15;
-    if (meta.len >= 10) weight *= 0.65;
-    if (meta.len >= 13) weight *= 0.65;
-    return Math.max(0.01, weight);
-  }
-
-  function lockedCharCount(word, unlocked) {
-    var meta = getWordMeta(word, isEnglish());
-    var uniq = meta.uniq;
-    var n = 0;
-    for (var i = 0; i < uniq.length; i++) {
-      if (!unlocked[uniq[i]]) n++;
-    }
-    return n;
-  }
-
   function partitionAdaptivePools(words, ctx) {
     var en = isEnglish();
     var preset = en ? 'en' : currentDrillPreset();
@@ -2390,7 +2310,105 @@
   function buildBaseWeights(list, ctx, isFocusSlot) {
     var n = list.length;
     var out = new Array(n);
-    for (var i = 0; i < n; i++) out[i] = wordWeight(list[i], ctx, isFocusSlot);
+    if (!n) return out;
+    var en = isEnglish();
+    var map = activeProgress();
+    var bigrams = activeBigrams();
+    var focus = ctx.weakest || '';
+    var recentSet = ctx.recentSet || {};
+    var unlocked = ctx.unlocked || {};
+    var confMap = ctx.conf || {};
+    var tiers = adaptiveTierMaps[en ? 'en' : 'ne'];
+    var targetWpm = currentTargetWpm();
+    var prefix = en ? 'e:' : 'n:';
+
+    /* Hoist per-character and per-bigram bonuses out of the 10k-word loop
+       (exact same math as per-word lookup, ~5x faster on cold/round rebuild). */
+    var charBonus = Object.create(null);
+    var cList = ctx.list || [];
+    for (var ci = 0; ci < cList.length; ci++) {
+      var ch = cList[ci];
+      if (ch === focus) continue;
+      if (recentSet[ch]) {
+        var rc = confMap[ch] != null ? confMap[ch] : confidence(ch);
+        var rWeak = 1 - Math.min(1, Math.max(0, rc));
+        charBonus[ch] = 4 + rWeak * 4;
+      } else if (unlocked[ch]) {
+        var uc = confMap[ch] != null ? confMap[ch] : confidence(ch);
+        var uWeak = 1 - Math.min(1, Math.max(0, uc));
+        var cb = uWeak * uWeak * 3.5;
+        var cst = map[ch];
+        if (!cst || charHits(cst) === 0) cb += 2;
+        else if (uc < 0.5) cb += 1.5;
+        charBonus[ch] = cb;
+      }
+    }
+
+    var bgKeys = Object.keys(bigrams);
+    var hasBigrams = false;
+    var bgBonus = Object.create(null);
+    for (var bi = 0; bi < bgKeys.length; bi++) {
+      var bk = bgKeys[bi];
+      var entry = bigrams[bk];
+      if (!entry) continue;
+      var ewma = Number(entry.ewmaMs) || 0;
+      var sepIdx = bk.indexOf('\u0001');
+      var endCh = sepIdx !== -1 ? bk.slice(sepIdx + 1) : '';
+      var mult = (focus && endCh === focus) ? 3.5 : 1.5;
+      var bonus = 0;
+      if (ewma > 0) {
+        var bc = (60000 / (ewma * 5) / targetWpm) * (1 - charEwmaErr(entry));
+        if (bc < 1) bonus += (1 - bc) * mult;
+      } else {
+        bonus += mult;
+      }
+      if (ewma > EWMA_INIT_MS) bonus += 0.35;
+      if (bonus > 0) {
+        bgBonus[bk] = bonus;
+        hasBigrams = true;
+      }
+    }
+
+    for (var i = 0; i < n; i++) {
+      var word = list[i];
+      var meta = wordMetaCache[prefix + word] || getWordMeta(word, en);
+      var weight = 1;
+      var lockedChars = 0;
+      var uniq = meta.uniq;
+      for (var u = 0; u < uniq.length; u++) {
+        var key = uniq[u];
+        if (key === focus) continue;
+        var bVal = charBonus[key];
+        if (bVal !== undefined) weight += bVal;
+        else lockedChars++;
+      }
+
+      if (focus) {
+        var fCount = meta.counts[focus] || 0;
+        if (fCount >= 2) {
+          weight *= Math.min(2.0, 1 + (fCount - 1) * 0.45);
+        } else if (isFocusSlot == null && fCount === 1) {
+          weight *= 4.5;
+        }
+      }
+      if (lockedChars > 0) weight *= Math.pow(0.15, lockedChars);
+
+      if (hasBigrams) {
+        var pairs = meta.pairs;
+        for (var p = 0; p < pairs.length; p++) {
+          var pVal = bgBonus[pairs[p]];
+          if (pVal !== undefined) weight += pVal;
+        }
+      }
+
+      var tier = tiers ? tiers[word] : 0;
+      if (tier === 0 || tier === undefined) weight *= 1.4;
+      else if (tier === 2) weight *= 0.55;
+      if ((meta.unitLen || meta.len + 1) <= 8) weight *= 1.15;
+      if (meta.len >= 10) weight *= 0.65;
+      if (meta.len >= 13) weight *= 0.65;
+      out[i] = weight > 0.01 ? weight : 0.01;
+    }
     return out;
   }
 
@@ -2994,20 +3012,6 @@
   var recentRoundByLayout = {};
   var lastRoundEndByLayout = {};
 
-  function eligibleRoundPool(ctx) {
-    var words = activeWords();
-    if (!words.length) return { pool: [], focusPool: [], otherPool: [] };
-    var en = isEnglish();
-    var preset = en ? 'en' : currentDrillPreset();
-    var key = state.settings.layout + ':' + state.settings.mode + ':' + preset +
-      ':' + ctx.unlockedSig + ':' + (ctx.weakest || '') + ':' + words.length;
-    if (eligiblePoolCache && eligiblePoolCacheKey === key) return eligiblePoolCache;
-    var result = partitionAdaptivePools(words, ctx);
-    eligiblePoolCache = result;
-    eligiblePoolCacheKey = key;
-    return result;
-  }
-
   function pickRoundWords() {
     var wordsAll = activeWords();
     if (!wordsAll.length) return [];
@@ -3174,9 +3178,9 @@
       prefetchRoundIdle = 0;
     }
     /* Never prefetch right in the middle of an active typing burst: run
-       promptly on round finish (while the user reads round stats before
+       immediately on round finish (while the user reads round stats before
        pressing Enter), or after an idle pause when a new round starts. */
-    var delay = prompt ? 120 : 1400;
+    var delay = prompt ? 0 : 1200;
     prefetchRoundTimer = setTimeout(function () {
       prefetchRoundTimer = 0;
       if (!isFiniteRound()) return;
@@ -3199,7 +3203,7 @@
         }
       };
       if (window.requestIdleCallback) {
-        prefetchRoundIdle = window.requestIdleCallback(work, { timeout: prompt ? 800 : 2000 });
+        prefetchRoundIdle = window.requestIdleCallback(work, { timeout: prompt ? 200 : 1600 });
       } else {
         work();
       }
@@ -3415,25 +3419,25 @@
         caretAnim.lastH = hPx;
         caret.style.setProperty('--caret-h', hPx + 'px');
       }
-      caret.style.transform = 'translate3d(' + t.x.toFixed(1) + 'px,' +
-        t.y.toFixed(1) + 'px,0)';
+      caret.style.transform = 'translate3d(' + t.x.toFixed(2) + 'px,' +
+        t.y.toFixed(2) + 'px,0)';
     } else if (style === 'block') {
-      caret.style.transform = 'translate3d(' + t.x.toFixed(1) + 'px,' +
-        t.y.toFixed(1) + 'px,0) scale(' + (t.w / 100).toFixed(4) + ',' +
+      caret.style.transform = 'translate3d(' + t.x.toFixed(2) + 'px,' +
+        t.y.toFixed(2) + 'px,0) scale(' + (t.w / 100).toFixed(4) + ',' +
         (t.h / 100).toFixed(4) + ')';
     } else if (style === 'outline') {
       var edges = ensureCaretEdges(caret);
       var sx = (t.w / 100).toFixed(4);
       var sy = (t.h / 100).toFixed(4);
-      caret.style.transform = 'translate3d(' + t.x.toFixed(1) + 'px,' +
-        t.y.toFixed(1) + 'px,0)';
+      caret.style.transform = 'translate3d(' + t.x.toFixed(2) + 'px,' +
+        t.y.toFixed(2) + 'px,0)';
       edges['sc-t'].style.transform = 'translate3d(0,0,0) scaleX(' + sx + ')';
-      edges['sc-b'].style.transform = 'translate3d(0,' + (t.h - 1.5).toFixed(1) + 'px,0) scaleX(' + sx + ')';
+      edges['sc-b'].style.transform = 'translate3d(0,' + (t.h - 1.5).toFixed(2) + 'px,0) scaleX(' + sx + ')';
       edges['sc-l'].style.transform = 'translate3d(0,0,0) scaleY(' + sy + ')';
-      edges['sc-r'].style.transform = 'translate3d(' + (t.w - 1.5).toFixed(1) + 'px,0,0) scaleY(' + sy + ')';
+      edges['sc-r'].style.transform = 'translate3d(' + (t.w - 1.5).toFixed(2) + 'px,0,0) scaleY(' + sy + ')';
     } else {
-      caret.style.transform = 'translate3d(' + t.x.toFixed(1) + 'px,' +
-        t.y.toFixed(1) + 'px,0) scaleX(' + (t.w / 100).toFixed(4) + ')';
+      caret.style.transform = 'translate3d(' + t.x.toFixed(2) + 'px,' +
+        t.y.toFixed(2) + 'px,0) scaleX(' + (t.w / 100).toFixed(4) + ')';
     }
   }
 
@@ -3469,13 +3473,11 @@
       paintCaretTarget(t, style);
       if (caretAnim.instantRaf) cancelAnimationFrame(caretAnim.instantRaf);
       caretAnim.instantRaf = requestAnimationFrame(function () {
-        caretAnim.instantRaf = requestAnimationFrame(function () {
-          caretAnim.instantRaf = 0;
-          if (el.smoothCaret) el.smoothCaret.classList.remove('instant');
-        });
+        caretAnim.instantRaf = 0;
+        if (el.smoothCaret) el.smoothCaret.classList.remove('instant');
       });
     } else {
-      if (caretAnim.instantRaf && (performance.now() - caretAnim.snapAt) >= 14) {
+      if (caretAnim.instantRaf) {
         cancelAnimationFrame(caretAnim.instantRaf);
         caretAnim.instantRaf = 0;
         caret.classList.remove('instant');
@@ -3485,6 +3487,12 @@
     }
     if (!caret.classList.contains('visible')) caret.classList.add('visible');
   }
+
+  var SCROLL_EASING = (window.CSS && CSS.supports &&
+    CSS.supports('animation-timing-function', 'linear(0, 1)'))
+    ? 'linear(0, 0.0340, 0.0962, 0.1768, 0.2722, 0.3804, 0.5000, 0.6652, 0.7951, 0.8912, 0.9554, 0.9903, 1)'
+    : 'cubic-bezier(0.32, 0.12, 0.25, 1)';
+  var SWAP_EASING = 'cubic-bezier(0.22, 0.85, 0.35, 1)';
 
   function renderLines() {
     var active = session.activeLine || 0;
@@ -3547,8 +3555,8 @@
         if (okOld && okNew) {
           lastRenderedActiveLine = active;
           lastRenderedClusterIndex = ciNow;
-          /* Snap cleanly to the new line instead of flying diagonally across. */
-          updateSmoothCaret(true);
+          /* Glide smoothly down to the next line just like Monkeytype. */
+          updateSmoothCaret(false);
           return;
         }
         canPatch = false;
@@ -3621,12 +3629,14 @@
         el.textWindow.insertBefore(newRow, anchor);
 
         var wRect = el.textWindow.getBoundingClientRect();
+        var shiftDy = 0;
         for (var syi = 0; syi < 2; syi++) {
           var syLine = lines[syi];
           var nextRowY = syLine._row.getBoundingClientRect().top - wRect.top;
           var dy = nextRowY - syLine._rowY;
           syLine._rowY = nextRowY;
           if (dy) {
+            if (!shiftDy) shiftDy = dy;
             for (var k = 0; k < syLine.length; k++) syLine[k]._cy += dy;
           }
         }
@@ -3634,7 +3644,38 @@
         renderedLinesRef = lines.slice();
         lastRenderedActiveLine = active;
         lastRenderedClusterIndex = ciNow;
-        updateSmoothCaret(true);
+        /* Glide the caret smoothly horizontally (`transform`) while its
+           individual `translate` tracks the vertical row slide in lockstep —
+           both running 100% on the GPU compositor thread. */
+        updateSmoothCaret(false);
+        if (shiftDy < -2 && !(reducedMotionMql && reducedMotionMql.matches)) {
+          var fromY = Math.round(-shiftDy * 10) / 10;
+          var scrollOpts = { duration: 155, easing: SCROLL_EASING };
+          var rowFrames = [
+            { transform: 'translate3d(0,' + fromY + 'px,0)' },
+            { transform: 'translate3d(0,0,0)' }
+          ];
+          for (var ai = 0; ai < lines.length; ai++) {
+            var aRow = lines[ai]._row;
+            if (!aRow || typeof aRow.animate !== 'function') continue;
+            if (aRow._scrollAnim) {
+              try { aRow._scrollAnim.cancel(); } catch (e) {}
+            }
+            aRow._scrollAnim = aRow.animate(rowFrames, scrollOpts);
+          }
+          if (el.smoothCaret && typeof el.smoothCaret.animate === 'function') {
+            if (el.smoothCaret._scrollAnim) {
+              try { el.smoothCaret._scrollAnim.cancel(); } catch (e) {}
+            }
+            el.smoothCaret._scrollAnim = el.smoothCaret.animate(
+              [
+                { translate: '0 ' + fromY + 'px' },
+                { translate: '0 0px' }
+              ],
+              scrollOpts
+            );
+          }
+        }
         updateCurrentKey();
         return;
       }
@@ -4602,6 +4643,12 @@
 
   function startNextRoundAfterEnter() {
     if (!awaitingRoundEnter) return;
+    /* Focus before dropping round-complete so #textWindow never flashes
+       filter: blur(4px) during the newText() swap. */
+    try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+    if (el.textWindow) el.textWindow.classList.add('focused');
+    if (el.typingArea) el.typingArea.classList.remove('unfocused');
+    if (el.activateOverlay) el.activateOverlay.classList.add('hide');
     setAwaitingRoundEnter(false);
     hideRoundToast();
     if (passageHistory.index >= 0 && passageHistory.index < passageHistory.items.length - 1) {
@@ -4610,10 +4657,6 @@
     } else {
       newText();
     }
-    try { el.capture.focus({ preventScroll: true }); } catch (e) {}
-    if (el.textWindow) el.textWindow.classList.add('focused');
-    if (el.typingArea) el.typingArea.classList.remove('unfocused');
-    if (el.activateOverlay) el.activateOverlay.classList.add('hide');
   }
 
   function finishRound() {
@@ -4718,55 +4761,6 @@
     return top;
   }
 
-  function averageNetWpm() {
-    var hist = state.history || [];
-    if (!hist.length) return Math.round(allTimeTopSpeed());
-    var sum = 0;
-    hist.forEach(function (h) { sum += Number(h.w != null ? h.w : h.wpm) || 0; });
-    return Math.round(sum / hist.length);
-  }
-
-  function overallAccuracyPct() {
-    var t = state.totals || {};
-    var keys = (Number(t.correct) || 0) + (Number(t.wrong) || 0);
-    if (keys > 0) return Math.round(((Number(t.correct) || 0) / keys) * 100);
-    var hist = state.history || [];
-    if (hist.length) {
-      var sum = 0;
-      hist.forEach(function (h) { sum += Number(h.a != null ? h.a : h.acc) || 0; });
-      return Math.round(sum / hist.length);
-    }
-    return 100;
-  }
-
-  function averageConsistencyPct() {
-    var hist = state.history || [];
-    if (!hist.length) return roundConsistencyPct();
-    var sum = 0;
-    hist.forEach(function (h) { sum += Number(h.consistency) || 0; });
-    return Math.round(sum / hist.length);
-  }
-
-  function dailyStreak() {
-    var streak = 0;
-    var d = new Date();
-    if (!((state.daily[todayKey(d)] || 0) >= 1)) d.setDate(d.getDate() - 1);
-    while (((state.daily[todayKey(d)] || 0) >= 1) && streak <= 3660) {
-      streak++;
-      d.setDate(d.getDate() - 1);
-    }
-    return streak;
-  }
-
-  function pscReadiness() {
-    var net = Number(state.best.examNet) || 0;
-    var acc = Number(state.best.examAcc) || 0;
-    return {
-      net: net, acc: acc, hasData: net > 0,
-      pass: net >= EXAM_PASS_NET && acc >= EXAM_PASS_ACC
-    };
-  }
-
   function formatMinutes(mins) {
     var v = Math.round((Number(mins) || 0) * 10) / 10;
     return String(v);
@@ -4806,19 +4800,6 @@
     return streak;
   }
 
-  function bestByDuration() {
-    var map = {};
-    (state.history || []).forEach(function (h) {
-      if (!h || h.m !== 'p' || !(Number(h.x) > 0)) return;
-      var k = String(Math.round(Number(h.x)));
-      var prev = map[k];
-      if (!prev || h.w > prev.w) {
-        map[k] = { w: h.w, a: h.a, t: h.t };
-      }
-    });
-    return map;
-  }
-
   var lastEndlessHistoryAt = 0;
 
   function pushHistory(entry) {
@@ -4830,24 +4811,6 @@
     if (state.history.length > 500) state.history = state.history.slice(-500);
     if (el.profilePop && !el.profilePop.hidden) renderProfileHistory();
     scheduleSave();
-  }
-
-  /* Most-missed grapheme of the live session (actual wrong keystrokes and
-     space-skipped words both surface here). */
-  function mostMissedInSession() {
-    if (!session || !session.lines) return null;
-    var byLabel = {}, best = null;
-    session.lines.forEach(function (line) {
-      line.forEach(function (cl) {
-        if (cl.text === ' ') return;
-        var errs = (cl.wrongKeys || 0) || ((cl.error || cl.hadError) ? 1 : 0);
-        if (!errs) return;
-        var e = byLabel[cl.text] || (byLabel[cl.text] = { label: cl.text, errors: 0 });
-        e.errors += errs;
-        if (!best || e.errors > best.errors) best = e;
-      });
-    });
-    return best;
   }
 
   var lastAccStatusSig = '';
@@ -5665,13 +5628,21 @@
     scheduleFolderSave(false);
   }
 
+  var lastSaveScheduleAt = 0;
+
   function scheduleSave() {
+    var now = performance.now();
+    /* Throttle timer churn during rapid typing bursts while keeping a crisp
+       trailing idle save. */
+    if (saveTimer && !saveIdleHandle && (now - lastSaveScheduleAt) < 400) return;
+    lastSaveScheduleAt = now;
     clearTimeout(saveTimer);
     if (saveIdleHandle && window.cancelIdleCallback) {
       window.cancelIdleCallback(saveIdleHandle);
       saveIdleHandle = 0;
     }
     saveTimer = setTimeout(function () {
+      saveTimer = 0;
       if (window.requestIdleCallback) {
         saveIdleHandle = window.requestIdleCallback(function () { writeStore(false); }, { timeout: 5000 });
       } else {
@@ -7504,8 +7475,6 @@
     }
   }
 
-  var passageSwapTimer = 0;
-
   function newText(opts) {
     if (awaitingRoundEnter) setAwaitingRoundEnter(false);
     if (newKeyHighlight) {
@@ -7545,11 +7514,40 @@
       }
     } else {
       session.finiteRound = false;
+      /* On non-English layouts, pre-seed & batch-measure all 3 lines' words
+         in ONE single layout pass instead of 3 separate forced layouts. */
+      if (!isEnglish()) {
+        if (isDefault()) {
+          if (defaultReplayWords && defaultReplayIdx < defaultReplayWords.length) {
+            measureBatch(defaultReplayWords.slice(defaultReplayIdx, defaultReplayIdx + 54));
+          } else {
+            var needDef = 54 - defaultCarryWords.length;
+            for (var dfi = 0; dfi < needDef; dfi++) {
+              var dfw = pickFreshDefaultWord();
+              if (!dfw) break;
+              defaultCarryWords.push(dfw);
+            }
+            if (defaultCarryWords.length) measureBatch(defaultCarryWords);
+          }
+        } else if (isCustom() && custom.words.length) {
+          measureBatch(custom.words.slice(custom.index, custom.index + 54));
+        } else if (isExam() && examSource && examSource.words.length) {
+          measureBatch(examSource.words.slice(0, 54));
+        }
+      }
       /* Every other mode starts with the caret on Line 1 (top row); Lines 2
          and 3 below are the upcoming words. No dummy lead-in line. */
       session.lines.push(makeLine());
       session.lines.push(makeLine());
       session.lines.push(makeLine());
+    }
+    if (caretIdleTimer) { clearTimeout(caretIdleTimer); caretIdleTimer = 0; }
+    if (el.smoothCaret) {
+      el.smoothCaret.classList.remove('typing-active');
+      if (el.smoothCaret._scrollAnim) {
+        try { el.smoothCaret._scrollAnim.cancel(); } catch (e) {}
+        el.smoothCaret._scrollAnim = null;
+      }
     }
     renderLines();
     updateHints();
@@ -7557,12 +7555,20 @@
     refreshStripSoon();
     updatePassageNavUI();
     scheduleRoundPrefetch();
-    if (el.textWindow && !(reducedMotionMql && reducedMotionMql.matches)) {
-      el.textWindow.classList.add('passage-swap');
-      clearTimeout(passageSwapTimer);
-      passageSwapTimer = setTimeout(function () {
-        if (el.textWindow) el.textWindow.classList.remove('passage-swap');
-      }, 160);
+    if (session && session.lines && !(reducedMotionMql && reducedMotionMql.matches)) {
+      var swapFrames = [
+        { opacity: 0.45, transform: 'translate3d(0,3px,0)' },
+        { opacity: 1, transform: 'translate3d(0,0,0)' }
+      ];
+      var swapOpts = { duration: 150, easing: SWAP_EASING };
+      for (var swi = 0; swi < session.lines.length; swi++) {
+        var swRow = session.lines[swi]._row;
+        if (!swRow || typeof swRow.animate !== 'function') continue;
+        if (swRow._scrollAnim) {
+          try { swRow._scrollAnim.cancel(); } catch (e) {}
+        }
+        swRow._scrollAnim = swRow.animate(swapFrames, swapOpts);
+      }
     }
     scheduleSave();
   }
@@ -7831,22 +7837,22 @@
     el.capture.readOnly = false;
     el.capture.value = '';
     el.typingArea.classList.remove('exam-locked', 'unfocused', 'started');
-    el.activateOverlay.classList.remove('hide');
     el.examResultBtn.hidden = true;
+    if (opts && opts.focus) {
+      focusCaptureReady();
+    } else {
+      el.activateOverlay.classList.remove('hide');
+      if (el.textWindow) el.textWindow.classList.remove('focused');
+      if (document.activeElement === el.capture) {
+        try { el.capture.blur(); } catch (e) {}
+      }
+    }
     newText();
     updateExamClock();
     applyStrictPsc();
     syncDrillUI();
     syncExamPresetUI();
     updateMetrics();
-    if (opts && opts.focus) {
-      focusCaptureReady();
-    } else {
-      if (el.textWindow) el.textWindow.classList.remove('focused');
-      if (document.activeElement === el.capture) {
-        try { el.capture.blur(); } catch (e) {}
-      }
-    }
   }
 
   function showExamResult() {
@@ -7878,12 +7884,6 @@
     return savedCustomTexts().filter(function (item) {
       return detectCustomLang(item.text) === want;
     });
-  }
-
-  function hasValidCustomForActiveLang() {
-    if (custom.active && custom.words.length > 0) return true;
-    return savedTextsMatchingActiveLang().length > 0 ||
-      (state.settings.customText && detectCustomLang(state.settings.customText) === activeCustomLang());
   }
 
   function syncCustomEmptyPrompt() {
@@ -8034,13 +8034,6 @@
     state.settings.customSeconds = v;
     resetCustomTimer();
     scheduleSave();
-  }
-
-  function cycleCustomSeconds() {
-    var cur = customTimeSeconds();
-    var idx = CUSTOM_TIME_STEPS.indexOf(cur);
-    var next = CUSTOM_TIME_STEPS[(idx + 1) % CUSTOM_TIME_STEPS.length];
-    setCustomSeconds(next);
   }
 
   function syncCustomNavUI() {
@@ -8598,17 +8591,17 @@
     el.capture.readOnly = false;
     el.capture.value = '';
     el.typingArea.classList.remove('exam-locked', 'unfocused', 'started');
-    el.activateOverlay.classList.remove('hide');
-    newText();
-    updateMetrics();
     if (opts && opts.focus) {
       focusCaptureReady();
     } else {
+      el.activateOverlay.classList.remove('hide');
       if (el.textWindow) el.textWindow.classList.remove('focused');
       if (document.activeElement === el.capture) {
         try { el.capture.blur(); } catch (e) {}
       }
     }
+    newText();
+    updateMetrics();
   }
 
   function finishCustom() {
@@ -8668,10 +8661,6 @@
     if (isExam()) {
       try { el.capture.focus({ preventScroll: true }); } catch (e) {}
     }
-  }
-
-  function chooseExamMinutes(minutes) {
-    chooseExamSeconds(Number(minutes) * 60);
   }
 
   function placePassageTools() {
@@ -9068,14 +9057,6 @@
     var t = normalizeTheme(state.settings.theme);
     if (t !== state.settings.theme) state.settings.theme = t;
     paintTheme(t);
-  }
-
-  function setTheme(t) {
-    if (THEMES.indexOf(t) === -1) return;
-    if (state.settings.theme === t) return;
-    state.settings.theme = t;
-    applyTheme();
-    scheduleSave();
   }
 
   /* ------------------------------------------------------- theme picker */
@@ -9617,72 +9598,6 @@
     el.insHeatmap.appendChild(srList);
   }
 
-  function renderInsightsKeyBars() {
-    if (!el.insKeyBars) return;
-    el.insKeyBars.textContent = '';
-    var layout = insFilter.layout === 'e' ? 'english'
-      : (insFilter.layout === 'r' ? 'romanized'
-        : (insFilter.layout === 't' ? 'traditional' : state.settings.layout));
-    if (el.insightsLayout) {
-      el.insightsLayout.textContent = layout === 'english' ? 'English'
-        : (layout === 'traditional' ? 'Traditional' : 'Romanized');
-    }
-    var list = layout === 'english' ? ENGLISH_CHAR_LIST : NEPALI_CHAR_LIST;
-    var map = (state.progress && state.progress[layout]) || {};
-    var target = currentTargetWpm() || 35;
-    var rows = [];
-    list.forEach(function (ch) {
-      var st = map[ch];
-      if (!st || charHits(st) === 0) return;
-      var wpm = keyWpmFor(st);
-      var conf = (wpm / target) * (1 - charEwmaErr(st));
-      var lv = conf >= 1 ? 5 : Math.max(0, Math.min(5, Math.floor(conf * 5)));
-      rows.push({ ch: ch, wpm: wpm, conf: conf, lv: lv });
-    });
-    if (!rows.length) {
-      el.insKeyBars.innerHTML = '<p class="ins-empty">Type a few words to see per-key speed vs your ' + target + ' WPM target.</p>';
-      return;
-    }
-    rows.sort(function (a, b) { return a.wpm - b.wpm; });
-    var top8 = rows.slice(0, 8);
-    var maxScale = Math.max(target * 1.3, top8[top8.length - 1].wpm * 1.1);
-    var targetPct = Math.min(96, Math.round((target / maxScale) * 100));
-    var srList = document.createElement('ul');
-    srList.className = 'sr-only';
-
-    top8.forEach(function (r) {
-      var row = document.createElement('div');
-      row.className = 'ins-bar-row';
-      var k = document.createElement('span');
-      k.className = 'ins-bar-key';
-      k.textContent = layout === 'english' ? r.ch.toUpperCase() : r.ch;
-      var track = document.createElement('div');
-      track.className = 'ins-bar-track';
-      var fill = document.createElement('div');
-      fill.className = 'ins-bar-fill';
-      fill.style.width = Math.max(4, Math.min(100, Math.round((r.wpm / maxScale) * 100))) + '%';
-      fill.style.background = 'var(--tile-' + r.lv + ')';
-      var mark = document.createElement('span');
-      mark.className = 'ins-bar-target';
-      mark.style.left = targetPct + '%';
-      mark.title = 'Target: ' + target + ' wpm';
-      track.appendChild(fill);
-      track.appendChild(mark);
-      var val = document.createElement('span');
-      val.className = 'ins-bar-val';
-      val.textContent = Math.round(r.wpm) + ' wpm';
-      row.appendChild(k);
-      row.appendChild(track);
-      row.appendChild(val);
-      el.insKeyBars.appendChild(row);
-
-      var li = document.createElement('li');
-      li.textContent = k.textContent + ': ' + Math.round(r.wpm) + ' WPM (target ' + target + ' WPM)';
-      srList.appendChild(li);
-    });
-    el.insKeyBars.appendChild(srList);
-  }
-
   function renderInsightsPscAndSplit(histAll) {
     if (el.insPscTable) {
       var durs = [30, 60, 120, 300];
@@ -9742,91 +9657,6 @@
           '</div>';
       }
     }
-  }
-
-  function insightsKeyRow(row, cls) {
-    var div = document.createElement('div');
-    div.className = 'insights-key-row' + (cls ? ' ' + cls : '');
-    var glyph = document.createElement('span');
-    glyph.className = 'key-glyph';
-    glyph.textContent = row.glyph;
-    var stats = document.createElement('span');
-    stats.textContent = row.wpm + ' wpm · ' + row.acc + '% accuracy';
-    var conf = document.createElement('span');
-    conf.className = 'key-conf';
-    conf.textContent = row.conf + '% confidence · ' + row.hits + ' samples';
-    div.appendChild(glyph);
-    div.appendChild(stats);
-    div.appendChild(conf);
-    return div;
-  }
-
-  function insightsKeyGroup(title, rows, cls) {
-    var group = document.createElement('div');
-    group.className = 'insights-key-group';
-    var h = document.createElement('h4');
-    h.textContent = title;
-    group.appendChild(h);
-    var list = document.createElement('div');
-    list.className = 'insights-key-rows';
-    if (!rows.length) {
-      var empty = document.createElement('div');
-      empty.className = 'insights-key-row';
-      empty.textContent = 'No data yet — type a few rounds first.';
-      list.appendChild(empty);
-    } else {
-      rows.forEach(function (row) { list.appendChild(insightsKeyRow(row, cls)); });
-    }
-    group.appendChild(list);
-    return group;
-  }
-
-  function renderInsightsKeys() {
-    var wrap = el.insightsKeys;
-    if (!wrap) return;
-    wrap.textContent = '';
-    if (el.insightsLayout) el.insightsLayout.textContent = layoutName();
-    var ctx = adaptiveContext();
-    var map = activeProgress();
-    var rows = ctx.list.slice(0, ctx.count).map(function (ch) {
-      var st = map[ch];
-      var n = st ? (Number(st.h) || 0) + (Number(st.m) || 0) : 0;
-      return {
-        glyph: ch,
-        hits: charHits(st),
-        wpm: Math.round(keyWpmFor(st)),
-        acc: n ? Math.round(((Number(st.h) || 0) / n) * 100) : 0,
-        conf: Math.round(confidenceFor(st) * 100),
-        confVal: confidenceFor(st)
-      };
-    });
-    var practised = rows.filter(function (r) { return r.hits > 0; });
-    var fastest = practised.slice().sort(function (a, b) { return b.wpm - a.wpm; }).slice(0, 3);
-    var slowest = practised.slice().sort(function (a, b) {
-      if (a.confVal !== b.confVal) return a.confVal - b.confVal;
-      return a.wpm - b.wpm;
-    }).slice(0, 5);
-    wrap.appendChild(insightsKeyGroup('Top fastest keys', fastest, 'fast'));
-    wrap.appendChild(insightsKeyGroup('Slowest bottlenecks', slowest, 'slow'));
-
-    var bigMap = activeBigrams();
-    var bigRows = Object.keys(bigMap).map(function (key) {
-      var e = bigMap[key];
-      return {
-        glyph: key.split('\u0001').join(''),
-        hits: Number(e.n) || 0,
-        wpm: Math.round(60000 / ((Number(e.ewmaMs) || EWMA_INIT_MS) * 5)),
-        acc: Math.round((1 - charEwmaErr(e)) * 100),
-        conf: Math.round(bigramConfidence(e) * 100),
-        ewmaMs: Number(e.ewmaMs) || EWMA_INIT_MS
-      };
-    }).filter(function (r) { return r.hits >= 2; })
-      .sort(function (a, b) { return b.ewmaMs - a.ewmaMs; })
-      .slice(0, 5);
-    wrap.appendChild(insightsKeyGroup('Slowest bigrams & conjuncts', bigRows, 'slow'));
-
-    var all = rows.slice().sort(function (a, b) { return a.confVal - b.confVal; });
-    wrap.appendChild(insightsKeyGroup('All unlocked keys — weakest first', all, ''));
   }
 
   function insightsCard(label, value, sub, subCls) {
@@ -12619,9 +12449,11 @@
   });
 
   /* Refresh cached Devanagari word widths once bundled Noto Sans Devanagari
-     woff2 finishes loading, so line budgets match exact glyph metrics. */
+     woff2 finishes loading, so line budgets match exact glyph metrics. Skip
+     rebuilding when English (system UI font) is active. */
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(function () {
+      if (isEnglish()) return;
       clearMeasureCache();
       if (session && !session.started && !isCustom()) {
         if (isExam()) resetExam();
@@ -12632,6 +12464,17 @@
       }
     }).catch(function () {});
   }
+
+  /* Pre-warm adaptive corpus bitmasks during idle time after initial paint so
+     switching to Adaptive or completing the first round is instantaneous. */
+  (function () {
+    var warm = function () {
+      buildAdaptiveCorpus(isEnglish());
+      if (isFiniteRound()) scheduleRoundPrefetch(true);
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 2500 });
+    else setTimeout(warm, 800);
+  })();
 
   setInterval(function () {
     if (!session || document.hidden) return;

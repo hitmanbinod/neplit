@@ -6293,10 +6293,6 @@ body.layout-english .char-glyph {
 }
 
 body.layout-english .key-tile {
-  font-family: var(--font-ui);
-}
-
-body.layout-english .key-tile {
   font-family: var(--font-mono);
   font-size: 12px;
 }
@@ -6322,19 +6318,14 @@ body[data-space-dots="dash"] .g.space::before {
   transform: translate(-50%, -32%);
 }
 
-@keyframes passageSwapIn {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 4px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+:root {
+  --caret-ease: cubic-bezier(0.42, 0.14, 0.58, 0.86);
 }
 
-.text-window.passage-swap .line {
-  animation: passageSwapIn 140ms cubic-bezier(0.22, 1, 0.36, 1);
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --caret-ease: linear(0, 0.0532, 0.1266, 0.2102, 0.3012, 0.3981, 0.5000, 0.6019, 0.6988, 0.7898, 0.8734, 0.9468, 1);
+  }
 }
 
 .line {
@@ -6343,6 +6334,7 @@ body[data-space-dots="dash"] .g.space::before {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   contain: layout style;
+  translate: 0px 0px;
 }
 
 /* Keybr's unfocused passage: the text sits back behind a soft blur until the
@@ -6360,10 +6352,13 @@ body[data-space-dots="dash"] .g.space::before {
 .line.next { color: var(--muted); }
 
 .g {
-  position: relative;
   border-radius: 3px;
   padding: 1px 0;
   color: inherit;
+}
+
+.g.space {
+  position: relative;
 }
 
 .line.prev .g { color: var(--muted); }
@@ -6398,9 +6393,11 @@ body[data-space-dots="dash"] .g.space::before {
   box-shadow: none;
 }
 
-/* 100% GPU-composited gliding caret driven by Chromium's compositor thread
-   (zero main-thread rAF loops, zero layout/width/height mutations). Uses
-   crisp downscaled base geometry (100px) so subpixel edges never smear. */
+/* 100% GPU-composited gliding caret driven entirely by the compositor thread
+   (zero main-thread rAF loops, zero left/top/width/marginTop layout mutations).
+   Matches Monkeytype's symmetric inOut(1.25) glide curve so motion stays silky
+   and unhurried even under heavy background CPU load. Identity `translate`
+   keeps stacking context stable when endless line scrolls animate vertically. */
 .smooth-caret {
   position: absolute;
   left: 0;
@@ -6413,18 +6410,19 @@ body[data-space-dots="dash"] .g.space::before {
   z-index: 3;
   opacity: 0;
   transform-origin: 0 0;
+  translate: 0px 0px;
   transform: translate3d(0, 0, 0) scaleX(0);
-  will-change: transform, opacity;
+  will-change: transform, translate, opacity;
   transition:
-    transform 96ms cubic-bezier(0.2, 0.85, 0.25, 1),
-    background-color 70ms ease,
-    opacity 110ms ease;
+    transform 110ms var(--caret-ease),
+    background-color 90ms ease,
+    opacity 120ms ease;
 }
 
 .smooth-caret[data-style="line"] {
   width: 2.5px;
   height: var(--caret-h, 28px);
-  border-radius: 1.5px;
+  border-radius: 999px;
 }
 
 .smooth-caret[data-style="block"] {
@@ -6450,7 +6448,7 @@ body[data-space-dots="dash"] .g.space::before {
   background: var(--accent);
   transform-origin: 0 0;
   pointer-events: none;
-  transition: transform 96ms cubic-bezier(0.2, 0.85, 0.25, 1);
+  transition: transform 110ms var(--caret-ease);
 }
 
 .smooth-caret[data-style="outline"] .sc-edge {
@@ -6470,14 +6468,13 @@ body[data-space-dots="dash"] .g.space::before {
 }
 
 @keyframes caretBlink {
-  0%, 48% { opacity: 1; }
-  58%, 92% { opacity: 0.22; }
-  100% { opacity: 1; }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.16; }
 }
 
 .smooth-caret.visible {
   opacity: 1;
-  animation: caretBlink 1.08s ease-in-out infinite;
+  animation: caretBlink 1.05s ease-in-out infinite;
 }
 .smooth-caret.visible.typing-active {
   animation: none;
@@ -6492,7 +6489,7 @@ body[data-space-dots="dash"] .g.space::before {
 @media (prefers-reduced-motion: reduce) {
   .smooth-caret,
   .smooth-caret .sc-edge,
-  .text-window.passage-swap .line { transition: none; animation: none; }
+  .kb-next-ring { transition: none; animation: none; }
   .smooth-caret.visible { animation: none; }
 }
 
@@ -7041,6 +7038,9 @@ body.key-colors-off .key.z-th { background: var(--fz-mod); }
   opacity: 0;
   transform: translate3d(0, 0, 0);
   will-change: transform, opacity;
+  transition:
+    transform 105ms var(--caret-ease),
+    opacity 120ms ease;
 }
 
 .kb-next-ring.visible { opacity: 1; }
@@ -8936,9 +8936,7 @@ body.modal-open { overflow: hidden; }
   place-items: center;
   padding: 20px;
   background: var(--overlay);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-  animation: fade 0.16s var(--ease);
+  animation: fade 0.14s var(--ease);
 }
 
 .exam-modal[hidden] { display: none; }
@@ -9926,10 +9924,16 @@ body.modal-open { overflow: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+  .exam-modal,
+  .exam-card,
+  .profile-pop,
+  .round-toast,
+  .theme-modal,
+  .theme-palette,
+  .char.new-key,
+  .key.new-key {
+    animation: none;
+    transition: none;
   }
 }
 
@@ -10114,7 +10118,6 @@ body.window-resizing .smooth-caret { transition: none !important; }
   .keyboard .key.mod .kmain,
   .keyboard .key.shift .kmain,
   .keyboard .key.space .kmain { font-size: 9px; letter-spacing: 0; }
-  .key.next::after { border-width: 3px; }
   .exam-card:not(.insights-card) { padding: 18px; }
   .insights-card > .exam-card-head { padding: 14px 16px 12px; }
   .insights-body { padding: 14px 16px 18px; }
