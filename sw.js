@@ -10,7 +10,7 @@
    ========================================================================== */
 'use strict';
 
-var CACHE_NAME = 'neplit-v38';
+var CACHE_NAME = 'neplit-v39';
 
 var PRECACHE = [
   './',

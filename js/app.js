@@ -346,6 +346,7 @@
    'paperWords', 'paperWrong', 'paperConsistency', 'paperBackspaces', 'paperKeys', 'paperTime',
    'paperBreakdown', 'paperBench', 'paperDiffSection', 'paperDiffBody',
    'paperPostGrade', 'paperPostInput', 'paperPostGradeBtn', 'paperPostUsePscBtn',
+   'paperContinueTimeWrap', 'paperContinueTimeSeg',
    'paperContinueBtn', 'paperRetryBtn', 'paperNewPassageBtn', 'paperCopyTypedBtn', 'paperMeta'
   ].forEach(function (id) { el[id] = document.getElementById(id); });
 
@@ -8821,11 +8822,12 @@
   var paper = {
     started: false,
     finished: false,
-    continued: false,
+    resumed: false,
     completedPassage: false,
     startTime: 0,
     endTime: 0,
     deadline: 0,
+    segmentRemainingMs: 0,
     priorMs: 0,
     loggedDailyMs: 0,
     typed: '',
@@ -8857,8 +8859,8 @@
   }
 
   function isPaperTimedOut() {
-    return !paper.continued && paperTimeSeconds() > 0 && paper.started &&
-      !paper.finished && paper.deadline > 0 && performance.now() >= paper.deadline;
+    return paper.started && !paper.finished && paper.deadline > 0 &&
+      performance.now() >= paper.deadline;
   }
 
   function splitPaperWords(raw) {
@@ -9002,29 +9004,56 @@
   function paperElapsedMs(now) {
     if (!paper.started) return paper.priorMs || 0;
     var refNow = paper.finished ? paper.endTime : (now != null ? now : performance.now());
-    var segMs = Math.max(0, refNow - paper.startTime);
-    var total = (paper.priorMs || 0) + segMs;
+    var effectiveEnd = (paper.deadline > 0 && refNow >= paper.deadline) ? paper.deadline : refNow;
+    var segMs = Math.max(0, effectiveEnd - paper.startTime);
+    return (paper.priorMs || 0) + segMs;
+  }
+
+  function syncPaperTimeSegments() {
+    var curSec = paperTimeSeconds();
+    [el.paperTimeSeg, el.paperContinueTimeSeg].forEach(function (group) {
+      if (!group) return;
+      Array.prototype.forEach.call(
+        group.querySelectorAll('button[data-paper-sec]'),
+        function (b) {
+          var on = Number(b.dataset.paperSec) === curSec;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
+      );
+    });
+  }
+
+  function nextPaperContinueSpanMs() {
     var limitSec = paperTimeSeconds();
-    if (!paper.continued && limitSec > 0 && paper.deadline && refNow >= paper.deadline) {
-      return limitSec * 1000;
-    }
-    return total;
+    if (limitSec <= 0) return 0;
+    return (paper.segmentRemainingMs > 1000) ? paper.segmentRemainingMs : (limitSec * 1000);
+  }
+
+  function syncPaperContinueButtonLabel() {
+    if (!el.paperContinueBtn) return;
+    var spanMs = nextPaperContinueSpanMs();
+    el.paperContinueBtn.textContent = spanMs > 0
+      ? ('Continue (' + formatClock(spanMs) + ')')
+      : 'Continue (Off)';
   }
 
   function syncPaperClockUI() {
     if (!el.paperTimeBadge || !el.paperBar) return;
     var limitSec = paperTimeSeconds();
-    var countdown = limitSec > 0 && !paper.continued;
+    var hasDeadline = paper.started ? (paper.deadline > 0) : (limitSec > 0);
     var displayMs = 0;
     if (!paper.started && !(paper.priorMs > 0)) {
-      displayMs = countdown ? limitSec * 1000 : 0;
+      displayMs = hasDeadline ? limitSec * 1000 : 0;
+    } else if (hasDeadline) {
+      var refNow = paper.finished ? paper.endTime : performance.now();
+      displayMs = Math.max(0, paper.deadline - refNow);
     } else {
-      var elapsed = paperElapsedMs();
-      displayMs = countdown ? Math.max(0, limitSec * 1000 - elapsed) : elapsed;
+      displayMs = paperElapsedMs();
     }
     var running = !!paper.started && !paper.finished;
-    var urgent = running && countdown && displayMs <= 30000;
-    el.paperTimeBadge.textContent = countdown
+    var urgent = running && hasDeadline && displayMs <= 30000;
+    el.paperTimeBadge.textContent = hasDeadline
       ? formatClock(displayMs)
       : ((paper.started || paper.priorMs > 0) ? formatClock(displayMs) : 'Off');
     el.paperBar.classList.toggle('running', running);
@@ -9035,9 +9064,9 @@
       if (paper.finished) {
         el.paperStatus.textContent = 'completed';
       } else if (running) {
-        el.paperStatus.textContent = paper.continued
-          ? 'continuing passage'
-          : (countdown ? 'time remaining' : 'typing freely');
+        el.paperStatus.textContent = paper.resumed
+          ? (hasDeadline ? 'continuing · time remaining' : 'continuing · untimed')
+          : (hasDeadline ? 'time remaining' : 'typing freely');
       } else {
         var src = paperSource();
         el.paperStatus.textContent = src === 'none'
@@ -9065,17 +9094,7 @@
       );
     }
 
-    var curSec = paperTimeSeconds();
-    if (el.paperTimeSeg) {
-      Array.prototype.forEach.call(
-        el.paperTimeSeg.querySelectorAll('button[data-paper-sec]'),
-        function (b) {
-          var on = Number(b.dataset.paperSec) === curSec;
-          b.classList.toggle('active', on);
-          b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        }
-      );
-    }
+    syncPaperTimeSegments();
 
     if (!showStrip) {
       paper.peekOpen = false;
@@ -9203,7 +9222,6 @@
       el.paperResultBtn.hidden = !paper.finished || !paper.result;
     }
     el.paperCanvas.classList.toggle('locked', !!paper.finished);
-    document.body.classList.toggle('paper-typing', isPaper() && paper.started && !paper.finished);
   }
 
   function computePaperConsistency(times) {
@@ -9265,7 +9283,7 @@
     paper.started = true;
     paper.startTime = now;
     var limitSec = paperTimeSeconds();
-    paper.deadline = (!paper.continued && limitSec > 0) ? (now + limitSec * 1000) : 0;
+    paper.deadline = limitSec > 0 ? (now + limitSec * 1000) : 0;
     startPaperClockInterval();
     syncPaperClockUI();
   }
@@ -9648,7 +9666,7 @@
 
     var refWordCount = splitPaperWords(refText).length;
     var isPartial = !paper.completedPassage &&
-      ((!paper.continued && paperTimeSeconds() > 0 && typedWords < refWordCount) ||
+      ((paperTimeSeconds() > 0 && typedWords < refWordCount) ||
       (typedWords < Math.floor(refWordCount * 0.85)));
     var al = alignPaperWords(refText, paper.typed, isPartial);
     var acc = al.totalCompared > 0 ? (al.correct / al.totalCompared) * 100 : 100;
@@ -9680,8 +9698,8 @@
   function showPaperModal(result) {
     if (!result || !el.paperModal) return;
     if (el.paperModalTitle) {
-      var timedOut = !paper.continued && paperTimeSeconds() > 0 &&
-        result.duration >= (paperTimeSeconds() * 1000 - 250) && !paper.completedPassage;
+      var timedOut = paperTimeSeconds() > 0 && paper.deadline > 0 &&
+        paper.endTime >= paper.deadline && !paper.completedPassage;
       el.paperModalTitle.textContent = timedOut ? 'Time is up' : 'Paper test complete';
     }
     if (el.paperModalSub) {
@@ -9792,8 +9810,13 @@
       if (!result.hasRef && el.paperPostInput) el.paperPostInput.value = '';
     }
 
+    if (el.paperContinueTimeWrap) {
+      el.paperContinueTimeWrap.hidden = !!paper.completedPassage;
+    }
+    syncPaperTimeSegments();
     if (el.paperContinueBtn) {
       el.paperContinueBtn.hidden = !!paper.completedPassage;
+      syncPaperContinueButtonLabel();
     }
 
     if (el.paperNewPassageBtn) {
@@ -9801,11 +9824,9 @@
     }
 
     if (el.paperMeta) {
-      var durLabel = paper.continued
-        ? 'Continued'
-        : (paperTimeSeconds() > 0 ? formatExamDurationLabel(paperTimeSeconds()) : 'Untimed');
-      el.paperMeta.textContent = 'Paper · ' + durLabel + ' · ' + layoutName() +
-        ' · ' + result.keys + ' keystrokes';
+      var durLabel = paperTimeSeconds() > 0 ? formatExamDurationLabel(paperTimeSeconds()) : 'Untimed';
+      el.paperMeta.textContent = 'Paper · ' + durLabel + (paper.resumed ? ' (continued)' : '') +
+        ' · ' + layoutName() + ' · ' + result.keys + ' keystrokes';
     }
 
     el.paperModal.hidden = false;
@@ -9831,11 +9852,13 @@
     stopPaperTimers();
     paper.finished = true;
     var now = performance.now();
-    var limitSec = paperTimeSeconds();
-    paper.endTime = (!paper.continued && limitSec > 0 && paper.started &&
-      paper.deadline && now >= paper.deadline)
+    var hadDeadline = paper.deadline > 0;
+    paper.endTime = (hadDeadline && paper.started && now >= paper.deadline)
       ? paper.deadline
       : now;
+    paper.segmentRemainingMs = (hadDeadline && paper.started)
+      ? Math.max(0, paper.deadline - paper.endTime)
+      : 0;
     if (!paper.started) {
       paper.started = true;
       paper.startTime = paper.endTime - 1000;
@@ -9868,7 +9891,7 @@
         a: result.accuracy,
         c: result.keys,
         e: result.wrongWords,
-        x: paper.continued ? 0 : paperTimeSeconds()
+        x: paperTimeSeconds()
       });
     } else {
       scheduleSave();
@@ -9885,12 +9908,15 @@
     if (!paper.finished || paper.completedPassage) return;
     stopPaperTimers();
     paper.priorMs = paperElapsedMs();
-    paper.continued = true;
+    paper.resumed = true;
     paper.finished = false;
     paper.started = true;
-    paper.startTime = performance.now();
+    var now = performance.now();
+    paper.startTime = now;
     paper.endTime = 0;
-    paper.deadline = 0;
+    var spanMs = nextPaperContinueSpanMs();
+    paper.deadline = spanMs > 0 ? (now + spanMs) : 0;
+    paper.segmentRemainingMs = spanMs;
     paper.result = null;
     hidePaperModal();
     el.capture.readOnly = false;
@@ -9912,11 +9938,12 @@
     stopPaperTimers();
     paper.started = false;
     paper.finished = false;
-    paper.continued = false;
+    paper.resumed = false;
     paper.completedPassage = false;
     paper.startTime = 0;
     paper.endTime = 0;
     paper.deadline = 0;
+    paper.segmentRemainingMs = 0;
     paper.priorMs = 0;
     paper.loggedDailyMs = 0;
     paper.cachedMatchSig = '';
@@ -10297,7 +10324,10 @@
     } else {
       updateHints();
     }
-    if (isPaper()) scrollPaperCaretIntoView(true);
+    if (isPaper()) {
+      scrollPaperCaretIntoView(true);
+      updatePaperRefProgressAndAutoComplete(false);
+    }
   }
 
   function setHints(on) {
@@ -13733,15 +13763,44 @@
       scheduleSave();
     });
   }
+  function choosePaperTimeSeconds(sec, fromModal) {
+    var s = Number(sec);
+    if (s !== 0 && s !== 30 && s !== 60 && s !== 120 && s !== 300) return;
+    state.settings.paperSeconds = s;
+    if (paper.finished && !paper.completedPassage) {
+      paper.segmentRemainingMs = s * 1000;
+      syncPaperTimeSegments();
+      syncPaperContinueButtonLabel();
+      if (!fromModal) syncPaperClockUI();
+      scheduleSave();
+      return;
+    }
+    if (paper.started && !paper.finished) {
+      var now = performance.now();
+      paper.priorMs = paperElapsedMs(now);
+      paper.startTime = now;
+      paper.deadline = s > 0 ? (now + s * 1000) : 0;
+      paper.segmentRemainingMs = s * 1000;
+      syncPaperTimeSegments();
+      syncPaperClockUI();
+      scheduleSave();
+      try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+      return;
+    }
+    resetPaper({ focus: true });
+    scheduleSave();
+  }
+
   if (el.paperTimeSeg) {
     el.paperTimeSeg.addEventListener('click', function (e) {
       var btn = e.target.closest('button[data-paper-sec]');
-      if (!btn) return;
-      var sec = Number(btn.dataset.paperSec);
-      if (sec !== 0 && sec !== 30 && sec !== 60 && sec !== 120 && sec !== 300) return;
-      state.settings.paperSeconds = sec;
-      resetPaper({ focus: true });
-      scheduleSave();
+      if (btn) choosePaperTimeSeconds(btn.dataset.paperSec, false);
+    });
+  }
+  if (el.paperContinueTimeSeg) {
+    el.paperContinueTimeSeg.addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-paper-sec]');
+      if (btn) choosePaperTimeSeconds(btn.dataset.paperSec, true);
     });
   }
   if (el.paperRefSelect) {
