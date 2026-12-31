@@ -595,15 +595,15 @@
           <div class="paper-ref-right">
             <button type="button" class="paper-ref-btn" id="paperPasteRefBtn" hidden>Paste text</button>
             <button type="button" class="paper-ref-btn" id="paperCopyRefBtn" title="Copy reference text to read on another screen or print">Copy ref</button>
-            <button type="button" class="paper-ref-btn" id="paperPeekBtn" aria-pressed="false" title="Show or hide reference sheet above the blank typing box">Peek</button>
+            <button type="button" class="paper-ref-btn" id="paperPeekBtn" aria-pressed="true" title="Show or hide reference passage above the typing area">Hide</button>
           </div>
         </section>
 
-        <!-- optional read-only reference sheet (off by default for pure blank canvas) -->
-        <section class="paper-peek-sheet" id="paperPeekSheet" aria-label="Reference passage preview" hidden>
+        <!-- read-only reference passage (shown by default for PSC / Custom; collapsible for blank sheet) -->
+        <section class="paper-peek-sheet" id="paperPeekSheet" aria-label="Reference passage" hidden>
           <div class="paper-peek-head">
-            <span class="paper-peek-title" id="paperPeekTitle">Reference sheet</span>
-            <button type="button" class="paper-peek-hide" id="paperPeekHideBtn">Hide for blank view</button>
+            <span class="paper-peek-title" id="paperPeekTitle">Reference passage</span>
+            <button type="button" class="paper-peek-hide" id="paperPeekHideBtn">Hide for blank sheet</button>
           </div>
           <div class="paper-peek-body" id="paperPeekBody" lang="ne"></div>
         </section>

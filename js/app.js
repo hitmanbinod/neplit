@@ -8883,7 +8883,12 @@
     timerHandle: 0,
     typingTimer: 0,
     scrollRaf: 0,
-    peekOpen: false,
+    refScrollRaf: 0,
+    peekOpen: true,
+    refHiddenByUser: false,
+    renderedRefSig: '',
+    refWords: [],
+    refWordEls: [],
     result: null
   };
 
@@ -8985,6 +8990,7 @@
     if (paper.timerHandle) { clearInterval(paper.timerHandle); paper.timerHandle = 0; }
     if (paper.typingTimer) { clearTimeout(paper.typingTimer); paper.typingTimer = 0; }
     if (paper.scrollRaf) { cancelAnimationFrame(paper.scrollRaf); paper.scrollRaf = 0; }
+    if (paper.refScrollRaf) { cancelAnimationFrame(paper.refScrollRaf); paper.refScrollRaf = 0; }
   }
 
   function updatePaperScrollShadows() {
@@ -9100,11 +9106,19 @@
 
     if (!showStrip) {
       paper.peekOpen = false;
+      paper.renderedRefSig = '';
+      paper.refWords = [];
+      paper.refWordEls = [];
       if (el.paperPeekSheet) el.paperPeekSheet.hidden = true;
       if (el.paperPasteDrawer) el.paperPasteDrawer.hidden = true;
-      if (el.paperPeekBtn) el.paperPeekBtn.setAttribute('aria-pressed', 'false');
+      if (el.paperPeekBtn) {
+        el.paperPeekBtn.setAttribute('aria-pressed', 'false');
+        el.paperPeekBtn.textContent = 'Show passage';
+      }
       return;
     }
+
+    paper.peekOpen = !paper.refHiddenByUser;
 
     var list = paperRefList();
     if (el.paperRefSelect) {
@@ -9130,16 +9144,37 @@
     if (ref) {
       state.settings.paperRefId = ref.id;
       if (el.paperRefSelect) el.paperRefSelect.value = ref.id;
-      var wc = splitPaperWords(ref.text).length;
+      var wordsList = splitPaperWords(ref.text);
+      var wc = wordsList.length;
       if (el.paperRefMeta) el.paperRefMeta.textContent = wc + ' words';
-      if (el.paperPeekTitle) el.paperPeekTitle.textContent = 'Reference sheet · ' + ref.name;
+      if (el.paperPeekTitle) el.paperPeekTitle.textContent = 'Reference passage · ' + ref.name;
       if (el.paperPeekBody) {
-        el.paperPeekBody.textContent = ref.text;
-        el.paperPeekBody.setAttribute('lang', isEnglish() ? 'en' : 'ne');
+        var refSig = ref.id + '|' + (isEnglish() ? 'en' : 'ne') + '|' + ref.text.length;
+        if (paper.renderedRefSig !== refSig) {
+          paper.renderedRefSig = refSig;
+          paper.refWords = wordsList;
+          paper.refWordEls = [];
+          el.paperPeekBody.innerHTML = '';
+          el.paperPeekBody.setAttribute('lang', isEnglish() ? 'en' : 'ne');
+          var rFrag = document.createDocumentFragment();
+          for (var wi = 0; wi < wordsList.length; wi++) {
+            if (wi > 0) rFrag.appendChild(document.createTextNode(' '));
+            var wSpan = document.createElement('span');
+            wSpan.className = 'paper-ref-word';
+            wSpan.textContent = wordsList[wi];
+            paper.refWordEls.push(wSpan);
+            rFrag.appendChild(wSpan);
+          }
+          el.paperPeekBody.appendChild(rFrag);
+          el.paperPeekBody.scrollTop = 0;
+        }
       }
       if (el.paperCopyRefBtn) el.paperCopyRefBtn.disabled = false;
       if (el.paperPeekBtn) el.paperPeekBtn.disabled = false;
     } else {
+      paper.renderedRefSig = '';
+      paper.refWords = [];
+      paper.refWordEls = [];
       if (el.paperRefMeta) el.paperRefMeta.textContent = '0 words';
       if (el.paperPeekBody) el.paperPeekBody.textContent = '';
       if (el.paperCopyRefBtn) el.paperCopyRefBtn.disabled = true;
@@ -9147,7 +9182,10 @@
       paper.peekOpen = false;
     }
 
-    if (el.paperPeekBtn) el.paperPeekBtn.setAttribute('aria-pressed', paper.peekOpen ? 'true' : 'false');
+    if (el.paperPeekBtn) {
+      el.paperPeekBtn.setAttribute('aria-pressed', paper.peekOpen ? 'true' : 'false');
+      el.paperPeekBtn.textContent = paper.peekOpen ? 'Hide' : 'Show passage';
+    }
     if (el.paperPeekSheet) el.paperPeekSheet.hidden = !(showStrip && paper.peekOpen && !!ref);
   }
 
@@ -9258,6 +9296,81 @@
     }, 450);
   }
 
+  function scrollPaperRefToWord(wordIdx, instant) {
+    if (!el.paperPeekBody || !paper.peekOpen || !paper.refWordEls.length) return;
+    var body = el.paperPeekBody;
+    if (body.scrollHeight <= body.clientHeight + 2) return;
+    var clamped = Math.max(0, Math.min(paper.refWordEls.length - 1, wordIdx));
+    var lookIdx = Math.min(paper.refWordEls.length - 1, clamped + 2);
+    if (paper.refScrollRaf) cancelAnimationFrame(paper.refScrollRaf);
+    paper.refScrollRaf = requestAnimationFrame(function () {
+      paper.refScrollRaf = 0;
+      if (!el.paperPeekBody || !paper.refWordEls.length) return;
+      var curEl = paper.refWordEls[clamped];
+      var lookEl = paper.refWordEls[lookIdx];
+      if (!curEl || !lookEl) return;
+      var bRect = body.getBoundingClientRect();
+      if (!bRect.height) return;
+      var cRect = curEl.getBoundingClientRect();
+      var lRect = lookEl.getBoundingClientRect();
+      var lineH = Math.max(cRect.height || 0, 26);
+      var cTop = (cRect.top - bRect.top) + body.scrollTop;
+      var lBottom = (lRect.bottom - bRect.top) + body.scrollTop;
+      var target = null;
+
+      if (lBottom > body.scrollTop + body.clientHeight - 4) {
+        target = Math.max(0, cTop - lineH * 0.9);
+      } else if (cTop < body.scrollTop + 2) {
+        target = Math.max(0, cTop - 4);
+      }
+
+      if (target !== null && Math.abs(target - body.scrollTop) > 2) {
+        var reduced = false;
+        try {
+          reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        } catch (e) {}
+        if (body.scrollTo) {
+          body.scrollTo({ top: target, behavior: (instant || reduced) ? 'auto' : 'smooth' });
+        } else {
+          body.scrollTop = target;
+        }
+      }
+    });
+  }
+
+  function updatePaperRefProgressAndAutoComplete(allowAutoSubmit) {
+    if (paper.finished || paperSource() === 'none') return;
+    var refWords = paper.refWords;
+    if (!refWords || !refWords.length) return;
+    var typedWords = splitPaperWords(paper.typed);
+    if (!typedWords.length) {
+      if (el.paperPeekBody && el.paperPeekBody.scrollTop > 0) el.paperPeekBody.scrollTop = 0;
+      return;
+    }
+
+    var m = typedWords.length;
+    var n = refWords.length;
+    var match = findPaperBestMatch(refWords, typedWords, true);
+    var activeWordIdx = Math.max(0, Math.min(n - 1, match.endJ - 1));
+    scrollPaperRefToWord(activeWordIdx, false);
+
+    if (!allowAutoSubmit) return;
+    var covered = match.endJ - match.startJ;
+    var minNeeded = Math.max(1, Math.min(n, covered) - 1);
+    var reachedEnd = match.endJ >= n && m >= minNeeded &&
+      (match.startJ === 0 || (m >= Math.min(5, n) && match.exact >= Math.min(3, m)));
+    if (!reachedEnd) return;
+
+    var lastTyped = typedWords[m - 1];
+    var lastRef = refWords[n - 1];
+    var hasTrailingWs = /\s$/.test(paper.typed);
+    var lastExact = lastTyped === lastRef;
+    var lastLongEnough = lastTyped.length >= lastRef.length;
+    if (hasTrailingWs || lastExact || (lastLongEnough && m >= n - match.startJ)) {
+      finishPaper();
+    }
+  }
+
   var lastPaperMetricsAt = 0;
 
   function paperAppendText(out, code) {
@@ -9276,6 +9389,7 @@
       updatePaperLiveMetrics();
     }
     scrollPaperCaretIntoView(false);
+    updatePaperRefProgressAndAutoComplete(true);
   }
 
   function paperTypeKey(keyId, code) {
@@ -9315,52 +9429,19 @@
     renderPaperCanvas();
     updatePaperLiveMetrics();
     scrollPaperCaretIntoView(false);
+    updatePaperRefProgressAndAutoComplete(false);
   }
 
-  /* Word-level Levenshtein alignment. On timed runs where the user did not
-     finish the entire passage, matches against the optimal prefix of refWords
-     so untyped tail words are never counted as errors, while skipped or extra
-     words inside the typed portion are accurately flagged. */
-  function alignPaperWords(refText, typedText, isPartialRun) {
-    var refWords = splitPaperWords(refText);
-    var typedWords = splitPaperWords(typedText);
+  /* Run DP alignment on a reference slice and return cost, ops/boundaries. */
+  function runWordDp(rSlice, typedWords, freeStart, allowPartialEnd) {
     var m = typedWords.length;
-    if (!refWords.length || !m) {
-      return { ops: [], correct: 0, typos: 0, missed: 0, extra: 0, wrong: 0, totalCompared: 0 };
-    }
-
-    var maxRef = isPartialRun
-      ? Math.min(refWords.length, m + Math.max(8, Math.ceil(m * 0.35)))
-      : refWords.length;
-    var rSlice = refWords.slice(0, maxRef);
     var n = rSlice.length;
-
-    /* Guard against huge custom texts causing slow DP: cap alignment window cleanly. */
-    if (m * n > 360000) {
-      var simpleOps = [];
-      var sCorrect = 0, sWrong = 0;
-      var lim = Math.min(m, n);
-      for (var s = 0; s < lim; s++) {
-        var ok = typedWords[s] === rSlice[s];
-        if (ok) sCorrect++; else sWrong++;
-        simpleOps.push({ type: ok ? 'ok' : 'wrong', typed: typedWords[s], expected: rSlice[s] });
-      }
-      for (var ex = lim; ex < m; ex++) {
-        sWrong++;
-        simpleOps.push({ type: 'extra', typed: typedWords[ex], expected: '' });
-      }
-      return {
-        ops: simpleOps, correct: sCorrect, typos: sWrong, missed: 0,
-        extra: Math.max(0, m - lim), wrong: sWrong, totalCompared: sCorrect + sWrong
-      };
-    }
-
     var dp = new Array(m + 1);
     for (var i = 0; i <= m; i++) {
       dp[i] = new Int32Array(n + 1);
       dp[i][0] = i;
     }
-    for (var j = 0; j <= n; j++) dp[0][j] = j;
+    for (var j = 0; j <= n; j++) dp[0][j] = freeStart ? 0 : j;
 
     for (i = 1; i <= m; i++) {
       var row = dp[i];
@@ -9375,10 +9456,11 @@
     }
 
     var bestJ = n;
-    if (isPartialRun) {
-      var bestCost = Infinity;
-      var startJ = Math.max(1, Math.floor(m * 0.55));
-      for (j = startJ; j <= n; j++) {
+    var bestCost = dp[m][n];
+    if (allowPartialEnd) {
+      bestCost = Infinity;
+      var startEnd = freeStart ? 1 : Math.max(1, Math.floor(m * 0.55));
+      for (j = startEnd; j <= n; j++) {
         if (dp[m][j] < bestCost) {
           bestCost = dp[m][j];
           bestJ = j;
@@ -9386,12 +9468,15 @@
       }
     }
 
-    var ops = [];
     var ci = m, cj = bestJ;
-    while (ci > 0 || cj > 0) {
+    var exact = 0;
+    var ops = [];
+    while (ci > 0 || (freeStart ? false : cj > 0)) {
+      if (freeStart && ci === 0) break;
       if (ci > 0 && cj > 0) {
         var eq = typedWords[ci - 1] === rSlice[cj - 1];
         if (dp[ci][cj] === dp[ci - 1][cj - 1] + (eq ? 0 : 1)) {
+          if (eq) exact++;
           ops.push({ type: eq ? 'ok' : 'wrong', typed: typedWords[ci - 1], expected: rSlice[cj - 1] });
           ci--; cj--;
           continue;
@@ -9406,7 +9491,60 @@
       }
     }
     ops.reverse();
+    return { cost: bestCost, startJ: cj, endJ: bestJ, exact: exact, ops: ops };
+  }
 
+  /* Anchor-aware word matcher: defaults to matching from word 0, and switches
+     to a mid-passage anchor only when the typed words clearly match a later
+     region (e.g., user started typing from a scrolled section of the sheet). */
+  function findPaperBestMatch(refWords, typedWords, isPartialRun) {
+    var m = typedWords.length;
+    var n = refWords.length;
+    if (!n || !m) {
+      return { cost: m, startJ: 0, endJ: 0, exact: 0, ops: [] };
+    }
+    if (m * n > 360000) {
+      var lim = Math.min(m, n);
+      var sOps = [];
+      var sExact = 0;
+      for (var s = 0; s < lim; s++) {
+        var ok = typedWords[s] === refWords[s];
+        if (ok) sExact++;
+        sOps.push({ type: ok ? 'ok' : 'wrong', typed: typedWords[s], expected: refWords[s] });
+      }
+      for (var ex = lim; ex < m; ex++) {
+        sOps.push({ type: 'extra', typed: typedWords[ex], expected: '' });
+      }
+      return { cost: m - sExact, startJ: 0, endJ: lim, exact: sExact, ops: sOps };
+    }
+
+    var maxAnchored = isPartialRun
+      ? Math.min(n, m + Math.max(8, Math.ceil(m * 0.35)))
+      : n;
+    var anchored = runWordDp(refWords.slice(0, maxAnchored), typedWords, false, isPartialRun);
+    if (!isPartialRun && m >= Math.floor(n * 0.85)) {
+      return anchored;
+    }
+
+    var semi = runWordDp(refWords, typedWords, true, true);
+    var minSemiExact = Math.min(3, m);
+    if (semi.startJ >= 2 && semi.exact >= minSemiExact && (semi.cost + 2) <= anchored.cost) {
+      return semi;
+    }
+    return anchored;
+  }
+
+  /* Word-level Levenshtein alignment. */
+  function alignPaperWords(refText, typedText, isPartialRun) {
+    var refWords = splitPaperWords(refText);
+    var typedWords = splitPaperWords(typedText);
+    var m = typedWords.length;
+    if (!refWords.length || !m) {
+      return { ops: [], correct: 0, typos: 0, missed: 0, extra: 0, wrong: 0, totalCompared: 0 };
+    }
+
+    var match = findPaperBestMatch(refWords, typedWords, isPartialRun);
+    var ops = match.ops;
     var correct = 0, typos = 0, missed = 0, extra = 0;
     for (var k = 0; k < ops.length; k++) {
       var t = ops[k].type;
@@ -9428,9 +9566,14 @@
   }
 
   function computePaperResult(overrideRefText, overrideRefName, overrideIsPsc) {
-    var elapsedMs = paper.started
+    var limitSec = paperTimeSeconds();
+    var rawElapsed = paper.started
       ? Math.max(1000, (paper.endTime || performance.now()) - paper.startTime)
       : 1000;
+    var elapsedMs = (limitSec > 0 && paper.started && paper.deadline &&
+      (paper.endTime || performance.now()) >= paper.deadline)
+      ? (limitSec * 1000)
+      : rawElapsed;
     var minutes = elapsedMs / 60000;
     var chars = Array.from(paper.typed).length;
     var grossWpm = (chars / 5) / minutes;
@@ -9531,7 +9674,9 @@
     if (el.paperConsistency) el.paperConsistency.textContent = result.consistency + '%';
     if (el.paperBackspaces) el.paperBackspaces.textContent = String(result.backspaces);
     if (el.paperKeys) el.paperKeys.textContent = String(result.keys);
-    if (el.paperTime) el.paperTime.textContent = formatClock(result.duration);
+    if (el.paperTime) {
+      el.paperTime.textContent = formatClock(Math.round(result.duration / 1000) * 1000);
+    }
 
     if (el.paperBadge) {
       if (!result.hasRef) {
@@ -9640,7 +9785,11 @@
     if (paper.finished) return;
     stopPaperTimers();
     paper.finished = true;
-    paper.endTime = performance.now();
+    var now = performance.now();
+    var limitSec = paperTimeSeconds();
+    paper.endTime = (limitSec > 0 && paper.started && paper.deadline && now >= paper.deadline)
+      ? paper.deadline
+      : now;
     if (!paper.started) {
       paper.started = true;
       paper.startTime = paper.endTime - 1000;
@@ -9700,6 +9849,7 @@
     el.capture.value = '';
     el.typingArea.classList.remove('exam-locked', 'unfocused', 'started');
     if (el.paperScroll) el.paperScroll.scrollTop = 0;
+    if (el.paperPeekBody) el.paperPeekBody.scrollTop = 0;
     syncPaperRefUI();
     syncPaperClockUI();
     if (opts && opts.focus) {
@@ -13488,8 +13638,12 @@
       if (!btn) return;
       var next = btn.dataset.paperSource;
       if (next !== 'psc' && next !== 'custom' && next !== 'none') return;
+      var prevSrc = paperSource();
       state.settings.paperSource = next;
       state.settings.paperRefId = '';
+      if (next !== 'none' && prevSrc === 'none') {
+        paper.refHiddenByUser = false;
+      }
       if (el.paperPasteDrawer) el.paperPasteDrawer.hidden = true;
       resetPaper({ focus: true });
       scheduleSave();
@@ -13533,7 +13687,7 @@
   }
   if (el.paperPeekBtn) {
     el.paperPeekBtn.addEventListener('click', function () {
-      paper.peekOpen = !paper.peekOpen;
+      paper.refHiddenByUser = !paper.refHiddenByUser;
       syncPaperRefUI();
       if (isPaper() && !paper.finished) {
         try { el.capture.focus({ preventScroll: true }); } catch (e) {}
@@ -13542,7 +13696,7 @@
   }
   if (el.paperPeekHideBtn) {
     el.paperPeekHideBtn.addEventListener('click', function () {
-      paper.peekOpen = false;
+      paper.refHiddenByUser = true;
       syncPaperRefUI();
       if (isPaper() && !paper.finished) {
         try { el.capture.focus({ preventScroll: true }); } catch (e) {}

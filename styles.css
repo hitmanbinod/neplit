@@ -10137,6 +10137,7 @@ body.window-resizing .smooth-caret { transition: none !important; }
    scroll, optional reference sheet, and post-completion exam grading.
    ========================================================================== */
 
+body.mode-paper .meta,
 body.mode-paper .meta-adaptive-only,
 body.mode-paper #drillRow,
 body.mode-paper .text-window,
@@ -10331,16 +10332,25 @@ body.mode-paper.paper-typing .paper-ref-strip:focus-within {
 .paper-peek-hide:hover { color: var(--ink); }
 
 .paper-peek-body {
-  max-height: 112px;
+  max-height: clamp(112px, 21vh, 176px);
   overflow-y: auto;
+  scroll-behavior: smooth;
   font-family: var(--font-ne);
-  font-size: 15.5px;
-  line-height: 1.85;
+  font-size: 16.5px;
+  line-height: 1.88;
   color: var(--ink-2);
   user-select: text;
   -webkit-user-select: text;
   scrollbar-width: thin;
   scrollbar-color: var(--faint) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper-peek-body { scroll-behavior: auto; }
+}
+
+.paper-ref-word {
+  display: inline;
 }
 
 body.layout-english .paper-peek-body,
