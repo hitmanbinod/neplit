@@ -334,7 +334,7 @@
    'profileHistoryCount', 'profileHistoryList', 'profileHistoryEmpty',
    'profileOpenInsightsBtn', 'profileOpenSettingsBtn',
    'paperBar', 'paperTimeBadge', 'paperStatus', 'paperSourceSeg', 'paperTimeSeg',
-   'paperFinishBtn', 'paperResultBtn', 'paperRefStrip', 'paperRefSelect',
+   'paperFinishBtn', 'paperContinueBarBtn', 'paperResultBtn', 'paperRefStrip', 'paperRefSelect',
    'paperRefShuffleBtn', 'paperRefMeta', 'paperPasteRefBtn', 'paperCopyRefBtn',
    'paperPeekBtn', 'paperPeekSheet', 'paperPeekTitle', 'paperPeekBody', 'paperPeekHideBtn',
    'paperPasteDrawer', 'paperOpenLibraryBtn', 'paperPasteCloseBtn',
@@ -346,7 +346,7 @@
    'paperWords', 'paperWrong', 'paperConsistency', 'paperBackspaces', 'paperKeys', 'paperTime',
    'paperBreakdown', 'paperBench', 'paperDiffSection', 'paperDiffBody',
    'paperPostGrade', 'paperPostInput', 'paperPostGradeBtn', 'paperPostUsePscBtn',
-   'paperRetryBtn', 'paperNewPassageBtn', 'paperCopyTypedBtn', 'paperMeta'
+   'paperContinueBtn', 'paperRetryBtn', 'paperNewPassageBtn', 'paperCopyTypedBtn', 'paperMeta'
   ].forEach(function (id) { el[id] = document.getElementById(id); });
 
   /* ---------------------------------------------------------------- state */
@@ -4346,25 +4346,6 @@
       finishDefault();
       return;
     }
-    if (isPaper() && paper.finished) {
-      if (e.key === 'Enter' && !e.repeat) {
-        var ppAct = document.activeElement;
-        if (ppAct && (ppAct.tagName === 'BUTTON' || ppAct.tagName === 'SELECT' ||
-            ppAct.tagName === 'TEXTAREA' || (ppAct.tagName === 'INPUT' && ppAct.type === 'range'))) return;
-        e.preventDefault();
-        resetPaper({ focus: true });
-        return;
-      }
-      if (e.key !== 'Tab' && e.key !== 'Shift' && e.key !== 'ShiftLeft' && e.key !== 'ShiftRight') {
-        e.preventDefault();
-      }
-      return;
-    }
-    if (isPaper() && paperTimeSeconds() > 0 && paper.started && !paper.finished &&
-        performance.now() >= paper.deadline) {
-      finishPaper();
-      return;
-    }
     var cl = currentCluster();
 
     /* A flashed mistake on an untouched cluster is simply taken back. */
@@ -6965,25 +6946,6 @@
       finishDefault();
       return;
     }
-    if (isPaper() && paper.finished) {
-      if (e.key === 'Enter' && !e.repeat) {
-        var ppAct = document.activeElement;
-        if (ppAct && (ppAct.tagName === 'BUTTON' || ppAct.tagName === 'SELECT' ||
-            ppAct.tagName === 'TEXTAREA' || (ppAct.tagName === 'INPUT' && ppAct.type === 'range'))) return;
-        e.preventDefault();
-        resetPaper({ focus: true });
-        return;
-      }
-      if (e.key !== 'Tab' && e.key !== 'Shift' && e.key !== 'ShiftLeft' && e.key !== 'ShiftRight') {
-        e.preventDefault();
-      }
-      return;
-    }
-    if (isPaper() && paperTimeSeconds() > 0 && paper.started && !paper.finished &&
-        performance.now() >= paper.deadline) {
-      finishPaper();
-      return;
-    }
     if (awaitingRoundEnter) {
       startNextRoundAfterEnter();
       return;
@@ -7235,7 +7197,7 @@
     if (!text) return;
     if (isPaper()) {
       if (paper.finished) return;
-      if (paperTimeSeconds() > 0 && paper.started && performance.now() >= paper.deadline) {
+      if (isPaperTimedOut()) {
         finishPaper();
         return;
       }
@@ -7262,25 +7224,6 @@
     if (isDefault() && defaultTimeSeconds() > 0 && defaultTest.started && !defaultTest.finished &&
         performance.now() >= defaultTest.deadline) {
       finishDefault();
-      return;
-    }
-    if (isPaper() && paper.finished) {
-      if (e.key === 'Enter' && !e.repeat) {
-        var ppAct = document.activeElement;
-        if (ppAct && (ppAct.tagName === 'BUTTON' || ppAct.tagName === 'SELECT' ||
-            ppAct.tagName === 'TEXTAREA' || (ppAct.tagName === 'INPUT' && ppAct.type === 'range'))) return;
-        e.preventDefault();
-        resetPaper({ focus: true });
-        return;
-      }
-      if (e.key !== 'Tab' && e.key !== 'Shift' && e.key !== 'ShiftLeft' && e.key !== 'ShiftRight') {
-        e.preventDefault();
-      }
-      return;
-    }
-    if (isPaper() && paperTimeSeconds() > 0 && paper.started && !paper.finished &&
-        performance.now() >= paper.deadline) {
-      finishPaper();
       return;
     }
 
@@ -7518,8 +7461,7 @@
       }
       return;
     }
-    if (isPaper() && paperTimeSeconds() > 0 && paper.started && !paper.finished &&
-        performance.now() >= paper.deadline) {
+    if (isPaper() && isPaperTimedOut()) {
       finishPaper();
       return;
     }
@@ -8873,9 +8815,13 @@
   var paper = {
     started: false,
     finished: false,
+    continued: false,
+    completedPassage: false,
     startTime: 0,
     endTime: 0,
     deadline: 0,
+    priorMs: 0,
+    loggedDailyMs: 0,
     typed: '',
     keystrokes: 0,
     backspaces: 0,
@@ -8900,6 +8846,11 @@
   function paperTimeSeconds() {
     var sec = Number(state && state.settings && state.settings.paperSeconds);
     return (sec === 0 || sec === 30 || sec === 60 || sec === 120 || sec === 300) ? sec : 300;
+  }
+
+  function isPaperTimedOut() {
+    return !paper.continued && paperTimeSeconds() > 0 && paper.started &&
+      !paper.finished && paper.deadline > 0 && performance.now() >= paper.deadline;
   }
 
   function splitPaperWords(raw) {
@@ -9040,22 +8991,34 @@
     });
   }
 
+  function paperElapsedMs(now) {
+    if (!paper.started) return paper.priorMs || 0;
+    var refNow = paper.finished ? paper.endTime : (now != null ? now : performance.now());
+    var segMs = Math.max(0, refNow - paper.startTime);
+    var total = (paper.priorMs || 0) + segMs;
+    var limitSec = paperTimeSeconds();
+    if (!paper.continued && limitSec > 0 && paper.deadline && refNow >= paper.deadline) {
+      return limitSec * 1000;
+    }
+    return total;
+  }
+
   function syncPaperClockUI() {
     if (!el.paperTimeBadge || !el.paperBar) return;
     var limitSec = paperTimeSeconds();
+    var countdown = limitSec > 0 && !paper.continued;
     var displayMs = 0;
-    if (!paper.started) {
-      displayMs = limitSec > 0 ? limitSec * 1000 : 0;
+    if (!paper.started && !(paper.priorMs > 0)) {
+      displayMs = countdown ? limitSec * 1000 : 0;
     } else {
-      var now = paper.finished ? paper.endTime : performance.now();
-      var elapsed = Math.max(0, now - paper.startTime);
-      displayMs = limitSec > 0 ? Math.max(0, limitSec * 1000 - elapsed) : elapsed;
+      var elapsed = paperElapsedMs();
+      displayMs = countdown ? Math.max(0, limitSec * 1000 - elapsed) : elapsed;
     }
     var running = !!paper.started && !paper.finished;
-    var urgent = running && limitSec > 0 && displayMs <= 30000;
-    el.paperTimeBadge.textContent = limitSec > 0
+    var urgent = running && countdown && displayMs <= 30000;
+    el.paperTimeBadge.textContent = countdown
       ? formatClock(displayMs)
-      : (paper.started ? formatClock(displayMs) : 'Off');
+      : ((paper.started || paper.priorMs > 0) ? formatClock(displayMs) : 'Off');
     el.paperBar.classList.toggle('running', running);
     el.paperBar.classList.toggle('urgent', urgent);
     el.paperBar.classList.toggle('ended', !!paper.finished);
@@ -9064,7 +9027,9 @@
       if (paper.finished) {
         el.paperStatus.textContent = 'completed';
       } else if (running) {
-        el.paperStatus.textContent = limitSec > 0 ? 'time remaining' : 'typing freely';
+        el.paperStatus.textContent = paper.continued
+          ? 'continuing passage'
+          : (countdown ? 'time remaining' : 'typing freely');
       } else {
         var src = paperSource();
         el.paperStatus.textContent = src === 'none'
@@ -9219,6 +9184,9 @@
       el.paperFinishBtn.hidden = !!paper.finished;
       el.paperFinishBtn.disabled = !hasText && !paper.started;
     }
+    if (el.paperContinueBarBtn) {
+      el.paperContinueBarBtn.hidden = !paper.finished || !!paper.completedPassage;
+    }
     if (el.paperResultBtn) {
       el.paperResultBtn.hidden = !paper.finished || !paper.result;
     }
@@ -9244,9 +9212,8 @@
   }
 
   function updatePaperLiveMetrics() {
-    var now = performance.now();
-    var elapsedMs = paper.started
-      ? Math.max(1000, (paper.finished ? paper.endTime : now) - paper.startTime)
+    var elapsedMs = (paper.started || paper.priorMs > 0)
+      ? Math.max(1000, paperElapsedMs())
       : 0;
     var chars = paper.typed.length;
     var rawWpm = elapsedMs > 0 ? ((chars / 5) / (elapsedMs / 60000)) : 0;
@@ -9267,23 +9234,27 @@
     if (el.speedStat) el.speedStat.title = 'live raw speed (graded after completion)';
   }
 
-  function startPaperIfNeeded() {
-    if (paper.started) return;
-    var now = performance.now();
-    paper.started = true;
-    paper.startTime = now;
-    var limitSec = paperTimeSeconds();
-    paper.deadline = limitSec > 0 ? (now + limitSec * 1000) : 0;
+  function startPaperClockInterval() {
     if (paper.timerHandle) clearInterval(paper.timerHandle);
     paper.timerHandle = setInterval(function () {
       if (!isPaper() || !paper.started || paper.finished) return;
-      if (paperTimeSeconds() > 0 && performance.now() >= paper.deadline) {
+      if (isPaperTimedOut()) {
         finishPaper();
         return;
       }
       syncPaperClockUI();
       updatePaperLiveMetrics();
     }, 150);
+  }
+
+  function startPaperIfNeeded() {
+    if (paper.started) return;
+    var now = performance.now();
+    paper.started = true;
+    paper.startTime = now;
+    var limitSec = paperTimeSeconds();
+    paper.deadline = (!paper.continued && limitSec > 0) ? (now + limitSec * 1000) : 0;
+    startPaperClockInterval();
     syncPaperClockUI();
   }
 
@@ -9351,7 +9322,10 @@
     var m = typedWords.length;
     var n = refWords.length;
     var match = findPaperBestMatch(refWords, typedWords, true);
-    var activeWordIdx = Math.max(0, Math.min(n - 1, match.endJ - 1));
+    var hasTrailingWs = /\s$/.test(paper.typed);
+    var activeWordIdx = hasTrailingWs
+      ? Math.max(0, Math.min(n - 1, match.endJ))
+      : Math.max(0, Math.min(n - 1, match.endJ - 1));
     scrollPaperRefToWord(activeWordIdx, false);
 
     if (!allowAutoSubmit) return;
@@ -9363,10 +9337,10 @@
 
     var lastTyped = typedWords[m - 1];
     var lastRef = refWords[n - 1];
-    var hasTrailingWs = /\s$/.test(paper.typed);
     var lastExact = lastTyped === lastRef;
     var lastLongEnough = lastTyped.length >= lastRef.length;
     if (hasTrailingWs || lastExact || (lastLongEnough && m >= n - match.startJ)) {
+      paper.completedPassage = true;
       finishPaper();
     }
   }
@@ -9459,10 +9433,17 @@
     var bestCost = dp[m][n];
     if (allowPartialEnd) {
       bestCost = Infinity;
+      var lastTw = m > 0 ? typedWords[m - 1] : '';
+      var lastFirst = lastTw ? NT.firstCodePoint(lastTw) : '';
       var startEnd = freeStart ? 1 : Math.max(1, Math.floor(m * 0.55));
       for (j = startEnd; j <= n; j++) {
-        if (dp[m][j] < bestCost) {
-          bestCost = dp[m][j];
+        var cost = dp[m][j];
+        var cand = j > 0 ? rSlice[j - 1] : '';
+        var isPrefix = lastTw && cand &&
+          (cand.indexOf(lastTw) === 0 ||
+            (lastFirst && NT.firstCodePoint(cand) === lastFirst && cost === bestCost));
+        if (cost < bestCost || (cost === bestCost && isPrefix)) {
+          bestCost = cost;
           bestJ = j;
         }
       }
@@ -9566,14 +9547,9 @@
   }
 
   function computePaperResult(overrideRefText, overrideRefName, overrideIsPsc) {
-    var limitSec = paperTimeSeconds();
-    var rawElapsed = paper.started
-      ? Math.max(1000, (paper.endTime || performance.now()) - paper.startTime)
+    var elapsedMs = (paper.started || paper.priorMs > 0)
+      ? Math.max(1000, paperElapsedMs())
       : 1000;
-    var elapsedMs = (limitSec > 0 && paper.started && paper.deadline &&
-      (paper.endTime || performance.now()) >= paper.deadline)
-      ? (limitSec * 1000)
-      : rawElapsed;
     var minutes = elapsedMs / 60000;
     var chars = Array.from(paper.typed).length;
     var grossWpm = (chars / 5) / minutes;
@@ -9610,8 +9586,9 @@
     }
 
     var refWordCount = splitPaperWords(refText).length;
-    var isPartial = (paperTimeSeconds() > 0 && typedWords < refWordCount) ||
-      (typedWords < Math.floor(refWordCount * 0.85));
+    var isPartial = !paper.completedPassage &&
+      ((!paper.continued && paperTimeSeconds() > 0 && typedWords < refWordCount) ||
+      (typedWords < Math.floor(refWordCount * 0.85)));
     var al = alignPaperWords(refText, paper.typed, isPartial);
     var acc = al.totalCompared > 0 ? (al.correct / al.totalCompared) * 100 : 100;
     var netWpm = Math.max(0, grossWpm - (al.wrong / minutes));
@@ -9642,7 +9619,8 @@
   function showPaperModal(result) {
     if (!result || !el.paperModal) return;
     if (el.paperModalTitle) {
-      var timedOut = paperTimeSeconds() > 0 && result.duration >= (paperTimeSeconds() * 1000 - 250);
+      var timedOut = !paper.continued && paperTimeSeconds() > 0 &&
+        result.duration >= (paperTimeSeconds() * 1000 - 250) && !paper.completedPassage;
       el.paperModalTitle.textContent = timedOut ? 'Time is up' : 'Paper test complete';
     }
     if (el.paperModalSub) {
@@ -9753,12 +9731,18 @@
       if (!result.hasRef && el.paperPostInput) el.paperPostInput.value = '';
     }
 
+    if (el.paperContinueBtn) {
+      el.paperContinueBtn.hidden = !!paper.completedPassage;
+    }
+
     if (el.paperNewPassageBtn) {
       el.paperNewPassageBtn.hidden = paperSource() !== 'psc';
     }
 
     if (el.paperMeta) {
-      var durLabel = paperTimeSeconds() > 0 ? formatExamDurationLabel(paperTimeSeconds()) : 'Untimed';
+      var durLabel = paper.continued
+        ? 'Continued'
+        : (paperTimeSeconds() > 0 ? formatExamDurationLabel(paperTimeSeconds()) : 'Untimed');
       el.paperMeta.textContent = 'Paper · ' + durLabel + ' · ' + layoutName() +
         ' · ' + result.keys + ' keystrokes';
     }
@@ -9787,7 +9771,8 @@
     paper.finished = true;
     var now = performance.now();
     var limitSec = paperTimeSeconds();
-    paper.endTime = (limitSec > 0 && paper.started && paper.deadline && now >= paper.deadline)
+    paper.endTime = (!paper.continued && limitSec > 0 && paper.started &&
+      paper.deadline && now >= paper.deadline)
       ? paper.deadline
       : now;
     if (!paper.started) {
@@ -9802,10 +9787,12 @@
     var result = computePaperResult();
     paper.result = result;
 
-    var mins = (result.duration || 0) / 60000;
+    var deltaMs = Math.max(0, (result.duration || 0) - (paper.loggedDailyMs || 0));
+    var mins = deltaMs / 60000;
     if (mins > 0) {
       var tk = todayKey();
       state.daily[tk] = (Number(state.daily[tk]) || 0) + mins;
+      paper.loggedDailyMs = result.duration || 0;
     }
 
     if (result.duration >= 4000 && result.keys >= 5) {
@@ -9819,7 +9806,7 @@
         a: result.accuracy,
         c: result.keys,
         e: result.wrongWords,
-        x: paperTimeSeconds()
+        x: paper.continued ? 0 : paperTimeSeconds()
       });
     } else {
       scheduleSave();
@@ -9832,13 +9819,43 @@
     showPaperModal(result);
   }
 
+  function continuePaper() {
+    if (!paper.finished || paper.completedPassage) return;
+    stopPaperTimers();
+    paper.priorMs = paperElapsedMs();
+    paper.continued = true;
+    paper.finished = false;
+    paper.started = true;
+    paper.startTime = performance.now();
+    paper.endTime = 0;
+    paper.deadline = 0;
+    paper.result = null;
+    hidePaperModal();
+    el.capture.readOnly = false;
+    el.capture.value = '';
+    el.typingArea.classList.remove('exam-locked', 'unfocused');
+    syncPaperRefUI();
+    syncPaperClockUI();
+    startPaperClockInterval();
+    try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+    if (el.paperCanvas) el.paperCanvas.classList.add('focused');
+    renderPaperCanvas();
+    updatePaperLiveMetrics();
+    scrollPaperCaretIntoView(false);
+    updatePaperRefProgressAndAutoComplete(false);
+  }
+
   function resetPaper(opts) {
     stopPaperTimers();
     paper.started = false;
     paper.finished = false;
+    paper.continued = false;
+    paper.completedPassage = false;
     paper.startTime = 0;
     paper.endTime = 0;
     paper.deadline = 0;
+    paper.priorMs = 0;
+    paper.loggedDailyMs = 0;
     paper.typed = '';
     paper.keystrokes = 0;
     paper.backspaces = 0;
@@ -10214,6 +10231,7 @@
     } else {
       updateHints();
     }
+    if (isPaper()) scrollPaperCaretIntoView(true);
   }
 
   function setHints(on) {
@@ -13741,6 +13759,12 @@
     el.paperResultBtn.addEventListener('click', function () {
       if (paper.result) showPaperModal(paper.result);
     });
+  }
+  if (el.paperContinueBarBtn) {
+    el.paperContinueBarBtn.addEventListener('click', continuePaper);
+  }
+  if (el.paperContinueBtn) {
+    el.paperContinueBtn.addEventListener('click', continuePaper);
   }
   if (el.paperClose) {
     el.paperClose.addEventListener('click', hidePaperModal);

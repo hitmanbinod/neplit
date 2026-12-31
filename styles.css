@@ -10145,6 +10145,15 @@ body.mode-paper .round-focus {
   display: none;
 }
 
+body.mode-paper .top-workspace-box {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+body.mode-paper .paper-bar {
+  margin-bottom: 8px;
+}
+
 /* Keep #capture out of the pointer hit-box in Paper mode so users can scroll
    #paperScroll with the mouse wheel / scrollbar or select typed text cleanly. */
 body.mode-paper .capture {
@@ -10156,15 +10165,12 @@ body.mode-paper .capture {
   pointer-events: none;
 }
 
-body.mode-paper.paper-typing .meta,
 body.mode-paper.paper-typing .paper-bar,
 body.mode-paper.paper-typing .paper-ref-strip {
-  opacity: 0.38;
+  opacity: 0.42;
   transition: opacity 0.24s var(--ease);
 }
 
-body.mode-paper.paper-typing .meta:hover,
-body.mode-paper.paper-typing .meta:focus-within,
 body.mode-paper.paper-typing .paper-bar:hover,
 body.mode-paper.paper-typing .paper-bar:focus-within,
 body.mode-paper.paper-typing .paper-ref-strip:hover,
@@ -10187,11 +10193,11 @@ body.mode-paper.paper-typing .paper-ref-strip:focus-within {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 6px 10px;
   width: 100%;
   max-width: calc(840px + 1cm);
-  margin: -6px auto 12px;
-  padding: 6px 10px;
+  margin: -2px auto 8px;
+  padding: 5px 10px;
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   background: color-mix(in srgb, var(--surface) 60%, transparent);
@@ -10285,8 +10291,8 @@ body.mode-paper.paper-typing .paper-ref-strip:focus-within {
 .paper-paste-drawer {
   width: 100%;
   max-width: calc(840px + 1cm);
-  margin: 0 auto 12px;
-  padding: 10px 14px;
+  margin: 0 auto 8px;
+  padding: 7px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
@@ -10301,7 +10307,7 @@ body.mode-paper.paper-typing .paper-ref-strip:focus-within {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .paper-paste-head-actions {
@@ -10332,17 +10338,23 @@ body.mode-paper.paper-typing .paper-ref-strip:focus-within {
 .paper-peek-hide:hover { color: var(--ink); }
 
 .paper-peek-body {
-  max-height: clamp(112px, 21vh, 176px);
+  --paper-ref-lh: 1.82;
+  max-height: calc(3 * var(--paper-ref-lh) * 1em);
   overflow-y: auto;
   scroll-behavior: smooth;
   font-family: var(--font-ne);
-  font-size: 16.5px;
-  line-height: 1.88;
+  font-size: 15.5px;
+  line-height: var(--paper-ref-lh);
   color: var(--ink-2);
   user-select: text;
   -webkit-user-select: text;
   scrollbar-width: thin;
   scrollbar-color: var(--faint) transparent;
+}
+
+body.layout-english .paper-peek-body {
+  --paper-ref-lh: 1.62;
+  font-size: 15px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -10438,21 +10450,28 @@ body.layout-english .paper-diff-body {
   font-size: 11px;
 }
 
-/* Smooth scrolling viewport that follows the active caret line cleanly */
+/* Compact typing viewport when keyboard hints are shown so the virtual
+   keyboard stays on screen; expands automatically when hints are turned off. */
 .paper-scroll {
   position: relative;
-  height: clamp(190px, 31vh, 300px);
+  height: clamp(104px, 16vh, 152px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-behavior: smooth;
-  padding: 16px 20px 26px;
+  padding: 10px 16px 18px;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
   container-type: scroll-state;
+  transition: height 0.2s var(--ease);
+}
+
+body.hints-off .paper-scroll {
+  height: clamp(210px, 38vh, 330px);
+  padding: 16px 20px 26px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .paper-scroll { scroll-behavior: auto; }
+  .paper-scroll { scroll-behavior: auto; transition: none; }
 }
 
 /* Subtle top/bottom scrollability shadows when long passages overflow */
@@ -10731,9 +10750,10 @@ body.layout-english .paper-diff-body {
 }
 
 @media (max-width: 640px) {
-  .paper-canvas-head { padding: 7px 12px; }
+  .paper-canvas-head { padding: 6px 12px; }
   .paper-canvas-hint { display: none; }
-  .paper-scroll { height: clamp(160px, 28vh, 240px); padding: 12px 14px 20px; }
+  .paper-scroll { height: clamp(100px, 17vh, 140px); padding: 10px 12px 16px; }
+  body.hints-off .paper-scroll { height: clamp(170px, 32vh, 250px); padding: 12px 14px 20px; }
   .paper-ref-left { flex: 1 1 100%; }
   .paper-ref-select { flex: 1 1 140px; max-width: calc(100% - 96px); }
 }
