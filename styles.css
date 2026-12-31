@@ -10150,6 +10150,28 @@ body.mode-paper .top-workspace-box {
   padding-bottom: 8px;
 }
 
+/* Keep body locked to 100vw x 100vh in Paper mode on desktop so toggling the
+   hint keyboard never changes body dimensions or rescales/shifts art themes. */
+@media (min-width: 1024px) {
+  body.mode-paper {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  body.mode-paper .stage {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+    padding-top: clamp(42px, 5.5vh, 68px);
+    padding-bottom: 20px;
+    gap: 16px;
+  }
+}
+
 body.mode-paper .paper-bar {
   margin-bottom: 8px;
 }
@@ -10336,7 +10358,6 @@ body.mode-paper .capture {
   -webkit-user-select: text;
   scrollbar-width: thin;
   scrollbar-color: var(--faint) transparent;
-  transition: max-height 0.2s var(--ease);
 }
 
 body.hints-off .paper-peek-body {
@@ -10452,7 +10473,6 @@ body.layout-english .paper-diff-body {
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
   container-type: scroll-state;
-  transition: height 0.2s var(--ease);
 }
 
 body.hints-off .paper-scroll {
