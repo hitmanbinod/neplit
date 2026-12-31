@@ -89,7 +89,32 @@
     'स्वास्थ्य सेवा विभागले १०० दुर्गम बस्तीमा घुम्ती स्वास्थ्य शिविर सञ्चालन गरेको छ।',
     'भूमि व्यवस्थापन तथा अभिलेख विभागले २० मालपोत कार्यालयमा अनलाइन जग्गा नामसारी सुरु गरेको छ।',
     'श्रम तथा रोजगार मन्त्रालयले २०८२ सालमा ५००० युवालाई निःशुल्क सीपमूलक तालिम दिने लक्ष्य लिएको छ।',
-    'लोक सेवा आयोगले २०२ नम्बरको सूचनामार्फत लिखित परीक्षाको कार्यतालिका संशोधन गरेको छ।'
+    'लोक सेवा आयोगले २०२ नम्बरको सूचनामार्फत लिखित परीक्षाको कार्यतालिका संशोधन गरेको छ।',
+    'राष्ट्रिय सूचना प्रविधि केन्द्रले सिंहदरबारस्थित मुख्य डेटा केन्द्रमा ५० नयाँ सर्भर जडान गरेको छ।',
+    'हेटौँडास्थित विपद् पुनर्स्थापना केन्द्रमा सरकारी डेटाबेसको दैनिक ब्याकअप २४ घण्टामा अद्यावधिक गरिन्छ।',
+    'नागरिक एपमार्फत ७७ वटै जिल्लाका सेवाग्राहीले १५ सरकारी सेवा मोबाइलबाटै प्राप्त गर्न सक्छन्।',
+    'सरकारी इमेल प्रणालीमा दुई तहको प्रमाणीकरण लागू भएपछि अनधिकृत पहुँच ९० प्रतिशतले घटेको छ।',
+    'सूचना प्रविधि अधिकृतले प्रत्येक ७ दिनमा कार्यालयको नेटवर्क र फायरवाल लग परीक्षण गर्नुपर्छ।',
+    'स्थानीय तहको सूत्र प्रणालीमार्फत ७५३ पालिकाको वार्षिक बजेट तथा खर्च विवरण अनलाइन प्रविष्ट गरिन्छ।',
+    'कम्प्युटर अपरेटरले नेपाली युनिकोडमा प्रतिमिनेट कम्तीमा २५ शब्द शुद्ध रूपमा टंकण गर्न सक्नुपर्छ।',
+    'विद्युतीय खरिद प्रणालीमार्फत रु २० लाखभन्दा माथिको सूचना प्रविधि सामग्रीको बोलपत्र आह्वान गरिन्छ।',
+    'राष्ट्रिय साइबर सुरक्षा केन्द्रले सरकारी वेबसाइटको सुरक्षा परीक्षण प्रत्येक ३ महिनामा अनिवार्य गरेको छ।',
+    'दूरसञ्चार प्राधिकरणले मध्यपहाडी लोकमार्ग हुँदै २००० किलोमिटर अप्टिकल फाइबर विस्तार गरिरहेको छ।',
+    'सरकारी कार्यालयमा आधिकारिक सफ्टवेयर मात्र प्रयोग गर्न सूचना प्रविधि विभागले १२ बुँदे परिपत्र जारी गरेको छ।',
+    'डिजिटल हस्ताक्षर प्रणाली लागू भएपछि २० मन्त्रालयमा कागजरहित टिप्पणी तथा आदेश प्रक्रिया सुरु भएको छ।',
+    'निजामती किताबखानाले १ लाख कर्मचारीको व्यक्तिगत विवरण डिजिटल अभिलेख प्रणालीमा सुरक्षित राखेको छ।',
+    'भौगोलिक सूचना प्रणालीको प्रयोग गरी २५ नगरपालिकामा घर नम्बर तथा सडक नक्सांकन कार्य सम्पन्न भएको छ।',
+    'सरकारी वेब पोर्टलले अपांगतामैत्री पहुँच तथा द्विभाषिक सामग्री मापदण्ड २०८२ पालना गर्नुपर्नेछ।',
+    'कार्यालयको स्थानीय सञ्जालमा प्रत्येक १५ मिनेटमा स्वचालित विद्युत् आपूर्ति तथा सर्भर तापक्रम जाँच गरिन्छ।',
+    'लोक सेवा आयोगको प्रयोगात्मक परीक्षामा वर्ड प्रोसेसर स्प्रेडसिट र प्रस्तुतीकरणका लागि ४५ मिनेट समय दिइन्छ।',
+    'अनलाइन कर प्रणाली विस्तार भएपछि १० लाख करदाताले घरबाटै आयकर तथा मूल्य अभिवृद्धि कर विवरण बुझाएका छन्।',
+    'प्रदेश सरकारको सूचना प्रविधि प्रतिष्ठानले ३०० कर्मचारीलाई डेटाबेस तथा नेटवर्क व्यवस्थापन तालिम दिएको छ।',
+    'विद्युतीय हाजिरी प्रणाली जडान गरिएका ५० सरकारी कार्यालयमा कर्मचारी उपस्थिति प्रतिवेदन स्वतः तयार हुन्छ।',
+    'क्लाउड सेवा उपयोग गर्दा संवेदनशील नागरिक तथ्यांक नेपालभित्रै रहेको डेटा केन्द्रमा भण्डारण गर्नुपर्छ।',
+    'सूचना प्रविधि नीति अनुसार प्रत्येक सरकारी निकायले वार्षिक बजेटको कम्तीमा ५ प्रतिशत सुरक्षामा खर्च गर्नुपर्छ।',
+    'मालपोत तथा नापी कार्यालयको एकीकृत प्रणालीले ४० जिल्लामा जग्गाधनी प्रमाणपुर्जा अनलाइन प्रमाणीकरण गरेको छ।',
+    'सफ्टवेयर स्वीकार परीक्षण सम्पन्न नगरी निर्माण कम्पनीलाई ३० प्रतिशत अन्तिम भुक्तानी दिन मिल्दैन।',
+    'राष्ट्रिय परिचयपत्र प्रणालीमा १ करोड ५० लाख नेपाली नागरिकको जैविक तथा जनसांख्यिक विवरण दर्ता भइसकेको छ।'
   ];
 
   /* Cohesive multi-sentence Lok Sewa Aayog administrative passages (notices,
@@ -274,7 +299,79 @@
     'राष्ट्रिय सूचना आयोगले सार्वजनिक निकायका सूचना अधिकारीलाई अभिलेख व्यवस्थापन तथा सक्रिय सूचना प्रकाशनसम्बन्धी ३ दिने तालिम प्रदान गरेको छ। ' +
     'प्रत्येक सरकारी कार्यालयले प्रत्येक ३ महिनामा बजेट खर्च निर्णय विवरण तथा कर्मचारी नामावली वेबसाइटमा अद्यावधिक गर्नुपर्नेछ। ' +
     'सूचना मागको निवेदन दर्ता भएको १५ दिनभित्र कानुनबमोजिम जानकारी उपलब्ध नगराएमा सम्बन्धित अधिकारीमाथि कारबाही हुनसक्छ। ' +
-    'पारदर्शिता र खुला शासन अभ्यासले सार्वजनिक संस्थाप्रति नागरिकको विश्वास अझ बलियो बनाएको छ।'
+    'पारदर्शिता र खुला शासन अभ्यासले सार्वजनिक संस्थाप्रति नागरिकको विश्वास अझ बलियो बनाएको छ।',
+
+    /* 29. National Data Center & Cloud Infrastructure */
+    'राष्ट्रिय सूचना प्रविधि केन्द्रले सिंहदरबारस्थित एकीकृत सरकारी डेटा केन्द्रको क्षमता विस्तार गरी ५०० सरकारी प्रणालीलाई सुरक्षित क्लाउड सेवा प्रदान गरिरहेको छ। ' +
+    'प्राकृतिक विपद् वा प्राविधिक अवरोधको अवस्थामा सेवा निरन्तरता कायम राख्न हेटौँडास्थित विपद् पुनर्स्थापना केन्द्रमा वास्तविक समयमा डेटा प्रतिकृति राख्ने व्यवस्था गरिएको छ। ' +
+    'सबै मन्त्रालय तथा विभागले आफ्ना आधिकारिक वेबसाइट र एप्लिकेसन सरकारी डेटा केन्द्रमै होस्ट गर्नुपर्ने अनिवार्य निर्देशिका २०८२ लागू भएको छ। ' +
+    'उच्च उपलब्धता र २४ घण्टा निगरानी प्रणालीमार्फत सरकारी सेवाको औसत उपलब्धता ९९ प्रतिशतभन्दा माथि कायम राखिएको छ।',
+
+    /* 30. Network & Server Administration in Government Offices */
+    'सरकारी कार्यालयको स्थानीय सञ्जाललाई सुरक्षित र व्यवस्थित बनाउन सूचना प्रविधि अधिकृतले अलग अलग खण्डमा नेटवर्क विभाजन गरी फायरवाल नीति लागू गर्नुपर्छ। ' +
+    'प्रत्येक सर्भरमा अनावश्यक पोर्ट बन्द गर्ने नियमित सुरक्षा अद्यावधिक जडान गर्ने र लग अभिलेख ९० दिनसम्म सुरक्षित राख्ने मापदण्ड तोकिएको छ। ' +
+    'अविच्छिन्न विद्युत् आपूर्तिका लागि सर्भर कक्षमा कम्तीमा २ घण्टा धान्ने ब्याकअप प्रणाली तथा तापक्रम नियन्त्रण उपकरण जडान गरिएको हुनुपर्छ। ' +
+    'आन्तरिक नेटवर्कमा अनधिकृत उपकरण जडान हुन नदिन पहुँच नियन्त्रण तथा नियमित उपकरण सूची अद्यावधिक गरिन्छ।',
+
+    /* 31. Nagarik App & Unified Citizen Digital Services */
+    'नेपाल सरकारले डिजिटल नेपाल फ्रेमवर्क अन्तर्गत नागरिक एपमार्फत ५० भन्दा बढी सार्वजनिक सेवालाई एउटै मोबाइल प्लेटफर्ममा एकीकृत गरेको छ। ' +
+    'नागरिकता राहदानी मतदाता परिचयपत्र सवारी चालक अनुमतिपत्र तथा स्थायी लेखा नम्बर विवरण सहजै प्रमाणीकरण गरी कागजी प्रमाणपत्र बोक्नुपर्ने बाध्यता घटाइएको छ। ' +
+    'पछिल्लो आर्थिक वर्ष २०८२ मा २५ लाखभन्दा बढी नागरिकले एपमार्फत प्यान दर्ता प्रहरी चारित्रिक प्रमाणपत्र तथा कर भुक्तानी सेवा लिएका छन्। ' +
+    'विभिन्न निकायका प्रणालीबीच सुरक्षित अन्तरसञ्चालन क्षमता विकास गर्न साझा एपिआइ मार्ग विस्तार गरिएको छ।',
+
+    /* 32. Database Backup, Recovery & Data Privacy */
+    'सार्वजनिक निकायमा सञ्चालित डेटाबेस प्रणालीको सुरक्षाका लागि दैनिक स्वचालित ब्याकअप तथा साप्ताहिक पुनर्स्थापना परीक्षण अनिवार्य बनाइएको छ। ' +
+    'व्यक्तिगत विवरण गोपनीयता कानुन अनुसार नागरिकको जैविक वित्तीय तथा स्वास्थ्यसम्बन्धी अभिलेखमा भूमिकामा आधारित पहुँच नियन्त्रण लागू गर्नुपर्छ। ' +
+    'प्रत्येक डेटाबेस परिवर्तन र प्रयोगकर्ता गतिविधिको विस्तृत अडिट अभिलेख कम्तीमा ५ वर्षसम्म सुरक्षित राख्ने व्यवस्था छ। ' +
+    'डाटा चुहावट वा अनधिकृत संशोधन भएको पाइएमा २४ घण्टाभित्र राष्ट्रिय साइबर सुरक्षा केन्द्रलाई प्रतिवेदन पेस गर्नुपर्नेछ।',
+
+    /* 33. Software Procurement & Technical Evaluation */
+    'सार्वजनिक खरिद नियमावली अनुसार सूचना प्रविधि प्रणाली तथा सफ्टवेयर खरिद गर्दा स्पष्ट प्राविधिक विशिष्टता र खुला मापदण्ड तयार पार्नुपर्छ। ' +
+    'बोलपत्र मूल्यांकन समितिले प्राविधिक प्रस्तावमा कम्तीमा ७० अंक प्राप्त गर्ने योग्य फर्मको मात्र आर्थिक प्रस्ताव खोल्ने व्यवस्था छ। ' +
+    'प्रणाली हस्तान्तरण गर्नुअघि कार्यात्मक परीक्षण सुरक्षा परीक्षण तथा प्रयोगकर्ता स्वीकार परीक्षण सफलतापूर्वक उत्तीर्ण हुनुपर्छ। ' +
+    'स्रोत कोडको स्वामित्व प्राविधिक दस्तावेज तथा ३ वर्षे मर्मत सम्भार सम्झौता अनिवार्य सर्तका रूपमा समावेश गरिन्छ।',
+
+    /* 34. Cybersecurity Incident Response & Awareness */
+    'सरकारी सूचना प्रणालीमा हुनसक्ने साइबर आक्रमण मालवेयर तथा छलपूर्ण सन्देश जोखिम न्यूनीकरण गर्न राष्ट्रिय साइबर सुरक्षा प्रतिकार्य टोली २४ घण्टा सक्रिय रहेको छ। ' +
+    'शंकास्पद इमेल लिंक नखोल्न कम्तीमा १२ अक्षरको बलियो पासवर्ड प्रयोग गर्न र प्रत्येक ९० दिनमा पासवर्ड परिवर्तन गर्न सबै कर्मचारीलाई सचेत गराइएको छ। ' +
+    'कुनै प्रणालीमा सुरक्षा कमजोरी देखिएमा तत्काल प्रभावित सर्भरलाई नेटवर्कबाट अलग गरी प्राविधिक विश्लेषण तथा पुनर्स्थापना प्रक्रिया अघि बढाइन्छ। ' +
+    'चालु वर्ष २०८२ मा देशभरका १००० राष्ट्रसेवक कर्मचारीलाई साइबर सुरक्षा अभ्यास तालिम प्रदान गर्ने कार्यक्रम राखिएको छ।',
+
+    /* 35. Local Level Integrated Financial Management (SuTRA) */
+    'महालेखा नियन्त्रक कार्यालयले ७५३ वटै स्थानीय तहको योजना तर्जुमा बजेट स्वीकृति र लेखा प्रणालीलाई एकीकृत गर्न सूत्र सफ्टवेयर अनिवार्य रूपमा सञ्चालनमा ल्याएको छ। ' +
+    'यस प्रणालीमार्फत वडास्तरका आयोजनाको बजेट प्रविष्टि निकासा तथा खर्च विवरण वास्तविक समयमा प्रदेश र संघीय कोष प्रणालीसँग आबद्ध हुन्छ। ' +
+    'बैंक खातामार्फत सिधै भुक्तानी हुने व्यवस्था लागू भएपछि नगद कारोबार घटी वित्तीय अनुशासन र लेखापरीक्षण सहजतामा उल्लेखनीय सुधार आएको छ। ' +
+    'त्रैमासिक वित्तीय प्रतिवेदन प्रत्येक चौमासिकको १५ दिनभित्र सार्वजनिक वेबसाइटमा प्रकाशन गर्नुपर्ने प्रावधान छ।',
+
+    /* 36. GIS Mapping & Digital Urban Planning */
+    'सहरी विकास तथा नापी विभागले आधुनिक भौगोलिक सूचना प्रणालीको सहायताले ५० नगरपालिकाको विस्तृत डिजिटल नक्सा तथा जग्गा उपयोग अभिलेख तयार पारेका छन्। ' +
+    'उपग्रह तस्बिर तथा स्थलगत सर्वेक्षण तथ्यांक एकीकृत गरी सडक सञ्जाल खानेपानी पाइपलाइन विद्यालय र स्वास्थ्य संस्थाको सटिक भौगोलिक तह निर्माण गरिएको छ। ' +
+    'भवन निर्माण इजाजत प्रक्रिया अनलाइन नक्सा पास प्रणालीबाट सञ्चालन हुँदा सेवाग्राहीले १५ दिनभित्र स्वीकृति प्राप्त गर्न सकेका छन्। ' +
+    'बाढी पहिरो तथा भूकम्पीय जोखिम क्षेत्र पहिचान गरी सुरक्षित बस्ती विकास योजना बनाउन डिजिटल नक्साले महत्त्वपूर्ण आधार प्रदान गरेको छ।',
+
+    /* 37. Government Email, Digital Signature & Paperless Office */
+    'संघीय प्रशासनलाई पूर्ण रूपमा कागजरहित बनाउने उद्देश्यले सबै मन्त्रालय तथा संवैधानिक निकायमा एकीकृत कार्यालय व्यवस्थापन प्रणाली विस्तार गरिएको छ। ' +
+    'आधिकारिक पत्राचार टिप्पणी आदेश तथा निर्णय प्रमाणीकरणमा प्रमाणित डिजिटल हस्ताक्षर प्रयोग गर्दा कागज र मसी खर्चमा ४० प्रतिशत बचत भएको छ। ' +
+    'प्रत्येक कर्मचारीले कार्यालय प्रयोजनका लागि सरकारी डोमेनको आधिकारिक इमेल मात्र प्रयोग गर्नुपर्ने र निजी इमेलमा गोप्य फाइल पठाउन नपाइने नियम छ। ' +
+    'दर्ता चलानी तथा अभिलेख खोज्ने कार्य केही सेकेन्डमै सम्पन्न हुँदा सेवा प्रवाहको गति दोब्बर भएको छ।',
+
+    /* 38. Optical Fiber Backbone & Rural Broadband */
+    'नेपाल दूरसञ्चार प्राधिकरणले ग्रामीण दूरसञ्चार विकास कोष परिचालन गरी ७७ जिल्लाका सदरमुकाम र प्रमुख बजार जोड्ने उच्च क्षमताको अप्टिकल फाइबर सञ्जाल निर्माण गरिरहेको छ। ' +
+    'परियोजना अन्तर्गत ४००० सामुदायिक विद्यालय स्वास्थ्य चौकी तथा वडा कार्यालयमा कम्तीमा २० एमबिपिएस गतिको ब्रोडब्यान्ड इन्टरनेट जडान गर्ने लक्ष्य लिइएको छ। ' +
+    'दुर्गम हिमाली जिल्लामा पहाडी भौगोलिक चुनौतीका बाबजुद सौर्य शक्तिमा आधारित टावर तथा माइक्रोवेभ लिंकबाट नियमित सञ्चार सेवा उपलब्ध गराइएको छ। ' +
+    'डिजिटल विभाजन कम गर्दै ग्रामीण अर्थतन्त्रलाई अनलाइन बजार र दूरशिक्षासँग जोड्नु यस अभियानको प्रमुख उद्देश्य हो।',
+
+    /* 39. PSC Computer Skill Practical Examination Standards */
+    'लोक सेवा आयोगले कम्प्युटर अपरेटर तथा विविध प्राविधिक सेवाका पदका लागि प्रयोगात्मक परीक्षाको स्पष्ट र पारदर्शी मूल्यांकन मापदण्ड तय गरेको छ। ' +
+    'परीक्षार्थीले तोकिएको ५ मिनेटको समयभित्र नेपाली युनिकोड र अंग्रेजी दुवै भाषामा शुद्धताका साथ अनुच्छेद टंकण गरी आफ्नो गति प्रमाणित गर्नुपर्छ। ' +
+    'टंकण परीक्षणबाहेक दस्तावेज ढाँचा निर्माण तालिका गणना डेटाबेस खोजी तथा प्रस्तुतीकरण तयारीसम्बन्धी व्यावहारिक प्रश्न ४५ मिनेटभित्र समाधान गर्नुपर्नेछ। ' +
+    'अनावश्यक त्रुटि र समय दबाब कम गर्न नियमित अभ्यास सही औँला स्थिति तथा शुद्ध हिज्जेमा ध्यान दिनु सफल नतिजाको आधार मानिन्छ।',
+
+    /* 40. Electronic Attendance, HRIS & Civil Service Records */
+    'संघीय मामिला तथा सामान्य प्रशासन मन्त्रालय र राष्ट्रिय किताबखानाले निजामती कर्मचारीको नियुक्ति सरुवा बढुवा र बिदा अभिलेखलाई एउटै डिजिटल प्रणालीमा जोडेका छन्। ' +
+    'सबै केन्द्रीय तथा जिल्ला कार्यालयमा विद्युतीय हाजिरी प्रणाली लागू गरी मासिक तलब प्रतिवेदन तथा कार्यसम्पादन मूल्यांकनसँग स्वचालित रूपमा समन्वय गरिएको छ। ' +
+    'कर्मचारीले आफ्नो सेवा अवधि तालिम विवरण तथा सम्पत्ति विवरण अनलाइन पोर्टलमार्फत ६० दिनभित्र अद्यावधिक गर्न सक्ने सुविधा उपलब्ध छ। ' +
+    'एकीकृत मानव संसाधन सूचना प्रणालीले जनशक्ति प्रक्षेपण र रिक्त पदपूर्ति योजना निर्माणलाई अझ वैज्ञानिक बनाएको छ।'
   ];
 
   /* Curated English official/administrative passages for PSC Exam Mode when
@@ -447,7 +544,79 @@
     'Disaster management authorities have installed dual-power repeater towers and satellite fallback terminals in high-altitude districts to maintain communications during severe monsoon storms. ' +
     'Pre-recorded multilingual alert templates allow local officials to broadcast evacuation instructions across radio, mobile networks, and community sirens within minutes. ' +
     'Updated household vulnerability maps help rescue teams prioritize assistance for clinics, remote bridges, and families with elderly or disabled members. ' +
-    'Post-event review workshops document lessons learned so future response plans become faster, clearer, and better coordinated.'
+    'Post-event review workshops document lessons learned so future response plans become faster, clearer, and better coordinated.',
+
+    /* 29. Government Integrated Data Center & Disaster Recovery */
+    'The National Information Technology Center operates the Government Integrated Data Center in Singha Durbar, hosting over 500 federal websites, email servers, and citizen portals. ' +
+    'To guarantee continuity during earthquakes or power outages, critical databases replicate in near real time to the Disaster Recovery Center located in Hetauda. ' +
+    'System engineers monitor server rack temperatures, dual power feeds, and redundant fiber uplinks continuously to keep annual uptime above 99.9 percent. ' +
+    'All ministries must complete security hardening checklists and capacity reviews before migrating new public applications onto shared cloud clusters.',
+
+    /* 30. Enterprise Networking, VLAN Segmentation & Firewall Policy */
+    'Government network administrators segment office infrastructure into separate virtual LANs for workstations, administrative servers, public Wi-Fi, and biometric attendance devices. ' +
+    'Next-generation firewalls enforce default-deny outbound policies, inspect encrypted traffic anomalies, and archive intrusion logs for at least 90 days. ' +
+    'Core switches are deployed in high-availability pairs with uninterruptible power supplies so routine maintenance never interrupts daily counter operations. ' +
+    'Quarterly port scans and topology audits verify that unauthorized routers or unmanaged access points are never attached to internal subnets.',
+
+    /* 31. Relational Database Administration & Query Optimization */
+    'Database administrators in public agencies maintain normalized schemas, foreign-key constraints, and automated nightly backups across civil registration and revenue platforms. ' +
+    'Slow reports are diagnosed through query execution plans, composite indexing, and table partitioning so concurrent requests from 753 municipalities remain responsive during peak fiscal deadlines. ' +
+    'Every schema migration is tested first in a staging environment with anonymized records before being promoted during a scheduled maintenance window. ' +
+    'Weekly restore drills confirm that encrypted backup archives can be recovered cleanly within the defined 4-hour recovery time objective.',
+
+    /* 32. Digital Nepal Framework & Nagarik App Integration */
+    'Under the Digital Nepal Framework, the Nagarik App connects more than 50 essential public services into one authenticated mobile interface for citizens across all 77 districts. ' +
+    'Users can verify citizenship details, permanent account numbers, academic records, and driving licenses digitally without standing in long office queues. ' +
+    'Interoperable API gateways allow ministries, provincial portals, and commercial banks to exchange verified credentials securely with explicit citizen consent. ' +
+    'Over 2.5 million registered users now rely on the platform for police clearance certificates, tax payments, and real-time service status notifications.',
+
+    /* 33. IT Procurement Specifications & Software Acceptance Testing */
+    'When procuring enterprise software or network hardware under Nepal public procurement rules, technical committees must draft vendor-neutral specifications grounded in open standards. ' +
+    'Bidders must score at least 70 points on technical evaluation criteria, including architecture resilience, local support capacity, and security compliance, before financial proposals are opened. ' +
+    'Prior to final handover, independent QA teams execute functional, load, and user acceptance tests against every contractual requirement and service level agreement. ' +
+    'Complete source code escrow, administrator manuals, and 3-year maintenance commitments are verified before releasing the final 30 percent payment installment.',
+
+    /* 34. Server Hardening & Patch Management in Public Offices */
+    'IT officers follow standardized hardening baselines for both Linux and Windows servers, disabling unused services, enforcing SSH key authentication, and restricting administrative console access. ' +
+    'Critical security patches released by operating system vendors are evaluated in test environments and deployed across production hosts within 72 hours. ' +
+    'Centralized configuration management tools detect unexpected file changes, expired TLS certificates, and failed scheduled jobs automatically before users report downtime. ' +
+    'Detailed change logs linking every system update to an approved ticket ensure full accountability during annual technical audits.',
+
+    /* 35. Electronic Document Management & Digital Signatures */
+    'Federal ministries and district offices have adopted the Government Integrated Office Management System to replace paper-based registration, dispatch, and memo approvals. ' +
+    'Authorized officials sign digital directives using PKI-based hardware tokens issued by licensed certifying authorities, ensuring legal validity and tamper resistance. ' +
+    'Electronic archiving reduces annual stationery expenditure by nearly 40 percent while enabling officers to retrieve historical decisions in seconds through full-text search. ' +
+    'Strict retention schedules govern how official correspondence is indexed, backed up, and transferred to national digital archives after 10 years.',
+
+    /* 36. National Optical Fiber Backbone & Municipal Broadband */
+    'The Nepal Telecommunications Authority is financing an optical fiber backbone along the Mid-Hill Highway to deliver high-capacity broadband across all 77 districts. ' +
+    'Over 4,000 community schools, rural health posts, and ward offices are being connected with minimum 20 Mbps links to support telemedicine and online classrooms. ' +
+    'In steep Himalayan corridors where trenching is impractical, solar-powered microwave relays provide redundant connectivity during landslides and winter storms. ' +
+    'Periodic speed measurements and outage dashboards hold regional internet providers accountable for meeting contracted uptime guarantees.',
+
+    /* 37. IT Helpdesk Operations, SLA Tracking & Asset Inventory */
+    'Centralized IT support units in large public offices log hardware faults, email resets, and software incidents through structured ticketing systems with clear priority tiers. ' +
+    'High-severity outages affecting citizen service counters require initial technician response within 15 minutes and resolution or workaround deployment within 2 hours. ' +
+    'Every desktop, printer, scanner, and network switch carries a barcode asset tag tied to warranty dates, assigned staff, and maintenance history. ' +
+    'Monthly ticket analytics reveal recurring user bottlenecks so targeted refresher workshops can reduce repeat support calls by 35 percent.',
+
+    /* 38. Web Accessibility & Bilingual Government Portal Standards */
+    'Updated government website directives require every ministry and municipality to publish synchronized Nepali and English content using clean Unicode fonts and semantic HTML structure. ' +
+    'Pages must remain fully operable by keyboard, maintain clear visual contrast, and load rapidly over 3G mobile connections in remote rural wards. ' +
+    'Mandatory disclosure sections for budgets, procurement notices, citizen charters, and right-to-information officers follow a uniform navigation layout across all domains. ' +
+    'Automated accessibility checks and quarterly broken-link scans keep public portals reliable for students, researchers, and citizens with visual impairments.',
+
+    /* 39. Virtualization, Cloud Readiness & Resource Optimization */
+    'Public agencies are consolidating dozens of underutilized physical servers onto virtualized clusters to lower electricity consumption, cooling costs, and hardware refresh expenses. ' +
+    'Containerized application deployments allow development teams to ship bug fixes rapidly while isolating dependencies across tax, licensing, and HR microservices. ' +
+    'Automated resource alerts monitor CPU saturation, memory pressure, and storage growth so infrastructure teams expand capacity smoothly before fiscal year-end traffic spikes. ' +
+    'Sovereign data classification rules ensure that sensitive citizen registries remain hosted exclusively inside domestic government facilities.',
+
+    /* 40. Data Privacy, Role-Based Access Control & Audit Logging */
+    'Under Nepal privacy regulations, government information systems must collect only the minimum personal data strictly required to deliver a statutory public service. ' +
+    'Role-based access control ensures that clerical operators can process routine applications without gaining bulk export privileges over sensitive national registries. ' +
+    'Immutable audit trails record every login attempt, record lookup, and field modification alongside timestamps and terminal IP addresses for 5 years. ' +
+    'Semi-annual access reviews promptly revoke credentials for transferred or retired personnel, closing one of the most common internal security gaps.'
   ];
 
   root.NT = root.NT || {};
