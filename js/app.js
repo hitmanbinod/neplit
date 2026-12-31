@@ -347,7 +347,8 @@
    'paperBreakdown', 'paperBench', 'paperDiffSection', 'paperDiffBody',
    'paperPostGrade', 'paperPostInput', 'paperPostGradeBtn', 'paperPostUsePscBtn',
    'paperContinueTimeWrap', 'paperContinueTimeSeg',
-   'paperContinueBtn', 'paperRetryBtn', 'paperNewPassageBtn', 'paperCopyTypedBtn', 'paperMeta'
+   'paperContinueBtn', 'paperRetryBtn', 'paperNewPassageBtn', 'paperCopyTypedBtn',
+   'paperMeta', 'paperKeyHint'
   ].forEach(function (id) { el[id] = document.getElementById(id); });
 
   /* ---------------------------------------------------------------- state */
@@ -1422,6 +1423,7 @@
       if (modal === el.examModal) hideExamModal();
       else if (modal === el.classicModal) hideClassicModal();
       else if (modal === el.customDoneModal) hideCustomDoneModal();
+      else if (modal === el.paperModal) hidePaperModal();
       return;
     }
     if (e.key === 'Tab' || e.key === 'Shift' || e.key === 'ShiftLeft' || e.key === 'ShiftRight') {
@@ -7338,7 +7340,17 @@
         if (e.key === 'Escape') { e.preventDefault(); hidePaperModal(); }
         return;
       }
-      handleResultModalKey(e, el.paperModal, function () { resetPaper({ focus: true }); });
+      if (e.key === 'Enter' && !e.repeat && isPaperTabEnter() && !paper.completedPassage) {
+        e.preventDefault();
+        lastKeydownHandled = { at: performance.now(), text: '\n' };
+        resetPaperTabShortcut();
+        continuePaper();
+        return;
+      }
+      if (e.key === 'Enter' && !e.repeat) {
+        lastKeydownHandled = { at: performance.now(), text: '\n' };
+      }
+      handleResultModalKey(e, el.paperModal, startNewPaper);
       return;
     }
 
@@ -7456,11 +7468,20 @@
     }
     if (isPaper() && paper.finished) {
       if (e.key === 'Enter' && !e.repeat) {
+        if (isPaperTabEnter() && !paper.completedPassage) {
+          e.preventDefault();
+          lastKeydownHandled = { at: performance.now(), text: '\n' };
+          resetPaperTabShortcut();
+          continuePaper();
+          return;
+        }
         var ppAct = document.activeElement;
         if (ppAct && (ppAct.tagName === 'BUTTON' || ppAct.tagName === 'SELECT' ||
             ppAct.tagName === 'TEXTAREA' || (ppAct.tagName === 'INPUT' && ppAct.type === 'range'))) return;
         e.preventDefault();
-        resetPaper({ focus: true });
+        lastKeydownHandled = { at: performance.now(), text: '\n' };
+        resetPaperTabShortcut();
+        startNewPaper();
         return;
       }
       if (e.key !== 'Tab' && e.key !== 'Shift' && e.key !== 'ShiftLeft' && e.key !== 'ShiftRight') {
@@ -9829,6 +9850,12 @@
         ' · ' + layoutName() + ' · ' + result.keys + ' keystrokes';
     }
 
+    if (el.paperKeyHint) {
+      el.paperKeyHint.innerHTML = paper.completedPassage
+        ? 'Press <kbd>Enter</kbd> for new'
+        : 'Press <kbd>Tab</kbd> + <kbd>Enter</kbd> to continue · <kbd>Enter</kbd> for new';
+    }
+
     el.paperModal.hidden = false;
     document.body.classList.add('modal-open');
     setTimeout(function () { focusResultModalCard(el.paperModal); }, 20);
@@ -9904,6 +9931,15 @@
     showPaperModal(result);
   }
 
+  function focusPaperCaptureDeferred() {
+    if (el.paperCanvas) el.paperCanvas.classList.add('focused');
+    setTimeout(function () {
+      if (!isPaper() || paper.finished || !el.capture) return;
+      el.capture.value = '';
+      try { el.capture.focus({ preventScroll: true }); } catch (e) {}
+    }, 0);
+  }
+
   function continuePaper() {
     if (!paper.finished || paper.completedPassage) return;
     stopPaperTimers();
@@ -9925,8 +9961,7 @@
     syncPaperRefUI();
     syncPaperClockUI();
     startPaperClockInterval();
-    try { el.capture.focus({ preventScroll: true }); } catch (e) {}
-    if (el.paperCanvas) el.paperCanvas.classList.add('focused');
+    focusPaperCaptureDeferred();
     renderPaperCanvas();
     updatePaperLiveMetrics();
     scrollPaperCaretIntoView(false);
@@ -9962,8 +9997,7 @@
     syncPaperRefUI();
     syncPaperClockUI();
     if (opts && opts.focus) {
-      try { el.capture.focus({ preventScroll: true }); } catch (e) {}
-      if (el.paperCanvas) el.paperCanvas.classList.add('focused');
+      focusPaperCaptureDeferred();
     } else {
       if (el.paperCanvas) el.paperCanvas.classList.remove('focused');
     }
@@ -9984,6 +10018,29 @@
     state.settings.paperRefId = next.id;
     scheduleSave();
     resetPaper({ focus: true });
+  }
+
+  function startNewPaper() {
+    if (paperSource() === 'psc' && paperRefList().length > 1) {
+      pickRandomPaperPsc();
+      return;
+    }
+    resetPaper({ focus: true });
+  }
+
+  var paperTabHeld = false;
+  var paperTabAt = 0;
+  var paperTabTaps = 0;
+
+  function resetPaperTabShortcut() {
+    paperTabHeld = false;
+    paperTabAt = 0;
+    paperTabTaps = 0;
+  }
+
+  function isPaperTabEnter() {
+    if (paperTabHeld) return true;
+    return paperTabTaps === 1 && (performance.now() - paperTabAt) < 800;
   }
 
   function openPaperPasteDrawer() {
@@ -13983,6 +14040,7 @@
     }
   });
   window.addEventListener('blur', function () {
+    resetPaperTabShortcut();
     el.typingArea.classList.add('unfocused');
     if (el.textWindow) el.textWindow.classList.remove('focused');
     if (el.paperCanvas) {
@@ -13993,7 +14051,18 @@
     updateCapsIndicator(false);
   });
 
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Tab' && isPaper() && !e.repeat) {
+      paperTabHeld = true;
+      if ((performance.now() - paperTabAt) > 800) paperTabTaps = 0;
+      paperTabAt = performance.now();
+      paperTabTaps++;
+    } else if (e.key !== 'Tab' && e.key !== 'Enter' && e.key !== 'Shift') {
+      paperTabTaps = 0;
+    }
+  }, true);
   document.addEventListener('keyup', function (e) {
+    if (e.key === 'Tab') paperTabHeld = false;
     if (e.key === 'CapsLock') syncCapsLockFromEvent(e);
     if (e.key === 'Shift' || e.key === 'ShiftLeft' || e.key === 'ShiftRight') {
       setShiftHeld(false);
@@ -14025,7 +14094,9 @@
     if (isDefault() && defaultTest.finished) return;
     if (lastKeydownHandled && (performance.now() - lastKeydownHandled.at) < 80) {
       var prevText = lastKeydownHandled.text;
-      if (!prevText || value === prevText || (prevText === ' ' && value === ' ')) {
+      if (!prevText || value === prevText ||
+          (prevText === ' ' && value === ' ') ||
+          (prevText === '\n' && (value === '\n' || value === '\r\n' || value === '\r'))) {
         lastKeydownHandled = null;
         return;
       }
