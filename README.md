@@ -1,371 +1,169 @@
 # Neplit
 
-A small, offline Nepali typing tutor in the spirit of keybr.com. Open
-`index.html` directly — no server, build step or dependencies.
+A calm, offline-first **Nepali and English typing tutor & Lok Sewa Aayog (PSC) exam simulator**, inspired by [keybr.com](https://www.keybr.com/) and [Monkeytype](https://monkeytype.com/). Runs straight from `index.html` with zero build steps or external dependencies, or via the included zero-dependency Python local server for automatic folder backups and desktop PWA installation.
 
+---
+
+## Highlights
+
+- **5 Practice Modes:** **Classic** (1k–25k word tests), **Adaptive** (Keybr-style EWMA key unlocking), **PSC Exam** (timed administrative exam simulator), **Custom** (saved passage library), and **Paper** (blank exam-sheet typing with post-completion diff grading).
+- **3 Keyboard Layouts:** **Nepali Romanized** (MPP Unicode), **Nepali Traditional** (LTK / Preeti-compatible), and **English QWERTY**, each with isolated progress and confidence tracking.
+- **Grapheme-Aware Engine:** Uses `Intl.Segmenter` to score full Devanagari clusters (e.g. `क्ष`, `त्र`, `ज्ञ`, `न्द्रे`) as single visual units while decomposing them into exact physical keystrokes.
+- **98 Themes & Audio Feedback:** Live-preview theme command palette (`Alt+T` / `Ctrl+Shift+P`) plus synthesized Web Audio mechanical sound profiles (`Click`, `Soft`, `Thock`, `Typewriter`, `Pop`).
+- **Insights Dashboard (`Alt+I`):** Speed trends, keyboard heatmaps (speed, accuracy, by finger), bigram bottlenecks, common confusions, time-of-day analytics, PSC personal bests, and a 14-week activity heatmap.
+- **100% Offline & Portable:** Bundled `NotoSansDevanagari` `.woff2` fonts, service worker (`sw.js`), optional `server.py` autosave to `data/`, and JSON export/import/share.
+
+---
+
+## Quick Start
+
+### Option 1: Open directly (`file://`)
+Open [`index.html`](index.html) in any modern Chromium, Firefox, or Safari browser. Progress is saved in `localStorage` under `nepali-typing-tutor-v1`.
+
+### Option 2: Local server with folder autosave & PWA install
+Run the included zero-dependency Python server:
+
+```bash
+python server.py
 ```
-index.html      character strip, metrics, typing area, exam bar, keyboard
-styles.css      flat Keybr-style workspace and keyboard, twenty-four themes
-manifest.json   PWA manifest: standalone desktop window, icons, colours
-sw.js           network-first service worker, neplit-v1 offline app shell
-assets/icon.svg keycap favicon and header mark (ने)
-assets/icon-192.png, assets/icon-512.png  PWA icons rendered from icon.svg
-js/layouts.js   traditional (Preeti-compatible), MPP Romanized and English QWERTY key maps
-js/words.js     ~1,450 PSC exam words and phrases, plus 420 English practice words
-js/exam.js      60 PSC administrative sentences for Exam Mode
-js/app.js       state, adaptive text, exam clock, input handling, persistence
-tools/verify-corpus.js  checks both Nepali keymaps, the exam bank and the English list
-tools/make-icons.ps1    re-renders the PNG icons from assets/icon.svg
-```
 
-## How it works
+Then open <http://localhost:8080/index.html>. Running via `server.py` unlocks:
+- **Automatic folder backups** in `data/` (`data/neplit[-username]-YYYY-MM-DD_HH-MM-SS.json` + rolling `data/progress.bak.json`) so moving or syncing the project folder preserves all settings, streaks, history, and custom texts.
+- **Desktop PWA installation** (`manifest.json` + `sw.js`) in Chrome or Edge.
 
-- **Traditional** follows the LTK / `ne-trad-ttf` Unicode layout, so letters
-  match Preeti (`s` = क, `f` = ा, `g` = न, `g]kfn` = नेपाल). Shift produces
-  half-forms and ligatures (`S` = क्, `I` = क्ष, `:` = स्).
-- **Romanized** (the default) is the exact MPP Nepali Unicode Romanized
-  keymap used in Nepal PSC practical exams and Sajilo Typing: one glyph per
-  physical key, with a second layer on Shift (`q` = ट / ठ, `k` = क / ख,
-  `a` = ा / आ). There is no phonetic transliteration. A clean profile starts
-  on the Romanized home row (`ा` `स` `द` `उ` `ग` `ह` `ज` `क` `ल`); switch to
-  Traditional any time from the **Layout** block in the right rail.
-- **English QWERTY** is a strict 1:1 physical letter map for English practice.
-  Adaptive mode unlocks keys in a beginner-friendly order (`e n i t r l s a o u`
-  first), with the same confidence tiles, next-key ring, WPM and accuracy as
-  Nepali. English progress is stored separately, so it never overwrites the
-  Devanagari confidence map.
-- Conjunct clusters are decomposed into their real keystrokes and taught
-  step by step: `क्ष` = क → ् → ष (`k`, `/`, `z`), `ज्ञ` = ज → ् → ञ
-  (`j`, `/`, Shift+`y`), `त्र` = त → ् → र (`t`, `/`, `r`).
-- Text is split with `Intl.Segmenter`, so a cluster such as `क्ष` or `न्द्रे`
-  is typed and scored as one unit, key by key.
-- A wrong key marks that cluster red and moves on, like keybr.
-- Progress, settings and best scores live in `localStorage` under
-  `nepali-typing-tutor-v1`. Unlocked-key confidence is kept per layout in
-  `progress.romanized`, `progress.traditional` and `progress.english`, so
-  English practice never overwrites Nepali progress (or the reverse). Profiles
-  saved by an older build keep their single `chars` map, which is migrated
-  into both Nepali layouts on load.
-- The screen is deliberately quiet and follows keybr's hierarchy. The typing
-  canvas (metrics, passage and keyboard) is one 820 px column centred exactly
-  in the viewport (`margin: 0 auto` between `left: 0` and `right: 0`); the
-  brand is pinned top-left and a compact 124 px rail is pinned to the top
-  right (36 px from the top, 18 px from the edge), so the rail never pushes
-  the column off-centre and never covers the keyboard. The rail holds
-  **Adaptive / PSC Exam / Custom**, the quick **Layout** switch
-  (Romanized / Traditional / English), the **Typing** behaviour switch
-  (Monkeytype / Keybr) and **Hints / Settings / Theme** as plain borderless
-  text rows — muted grey when inactive, bright and slightly bolder when
-  active, with no fill, border or accent bar. **Theme** sits at the very
-  bottom of the rail with its three-dot swatch tight against the label.
-  There is no footer. Below 1024 px the rail folds back into a horizontal
-  strip under the brand.
-- The column starts at the top of the viewport (`padding: 36px 20px 28px`) with
-  26 px between the metadata block, the passage and the keyboard, so nothing
-  floats in a sea of empty space.
-- Above the passage sits a compact, left-aligned label/value block:
-  `Metrics: Speed 0 wpm · Accuracy 100% · Score 0`, then `All keys:` followed
-  inline by the confidence tiles — the characters both keymaps can type,
-  ordered by corpus frequency as compact 20 × 22 tiles (gap 3 px, uppercase
-  badges in English practice) with a mastery progression: muted grey =
-  untouched, red = weak, teal/sage = progressing, emerald = mastered, and the
-  character being practised right now carries a light outline. Hovering a tile
-  shows its per-key speed (WPM), accuracy and confidence %. `Current key:`
-  shows the active tile with a quiet status hint (`Ready`, the layout name,
-  or the mode).
-- Like keybr, the passage starts blurred with a centred
-  **“Click or press Enter to activate…”** button over it. Clicking the
-  passage or pressing `Enter` focuses the drill, clears the blur and hides the
-  button; typing any character does the same.
-- Untyped characters are all muted (`--muted`). A character only turns bright
-  ink as it is typed correctly, coral (`--err`) when typed wrongly, and the
-  underline caret marks the one character still to type.
-- Adaptive practice defaults to finite **2-Line Rounds** (about 16–22 words,
-  persisted as `settings.passageMode`): finishing the two-line block records
-  the round's speed, accuracy and score, updates the confidence tiles, shows
-  a brief round summary pill, and immediately loads the next block. Switch to
-  **Endless** in Settings for the older three-line scrolling passage.
-- **Typing behaviour** (Settings or the rail, persisted as
-  `settings.typingBehavior`) picks the strictness: **Monkeytype — Flow**
-  (default) marks a wrong key in coral and advances, Space commits a word
-  even with errors, and Backspace edits back across words; **Keybr — Stop on
-  Error** flashes the wrong character and holds the caret there until the
-  right key is pressed. Backspace works in Adaptive, PSC Exam and Custom
-  alike, unwinding keystrokes, tile records and word results so the live
-  accuracy/WPM always describe the text as it stands.
-- Word spaces render as subtle middle dots (`being·balance·boulders`) in
-  `--muted` (toggleable as **Show space dots** in Settings, persisted as
-  `settings.showSpaceDots`), so boundaries stay crisp in every layout.
-- The passage block is movable like the keyboard: drag its slim top handle
-  to reposition it anywhere (clamped out of the right rail, persisted as
-  `settings.passagePos`; double-click the handle or press `Home` to centre
-  it again). Scrolling over the passage zooms the font 18–36 px around its
-  midpoint, synced with the Settings slider. Clicking the passage itself
-  still just focuses/activates typing.
+### Windows one-click helpers
+- [`launch-neplit.vbs`](launch-neplit.vbs) — starts `server.py` silently in the background (cleaning up any stale server on port `8080`) and opens Neplit in a clean standalone Edge/Chrome `--app=` window.
+- [`install-neplit.vbs`](install-neplit.vbs) — starts `server.py` and opens Neplit in a normal browser tab so Edge/Chrome shows the **Install app** prompt.
 
-## Word corpus
+---
 
-`js/words.js` carries 1,453 entries aimed at Lok Sewa Aayog (PSC) candidates,
-in 19 groups: everyday language, time, numerals and currency, family, health,
-food and farming, nature, education, economy, administration and law,
-science, transport, culture, abstract vocabulary, verbs, adjectives, places,
-official phrases and conjunct drills (`क्ष`, `त्र`, `ज्ञ`, `श्र`, `द्व`,
-`द्ध`, `द्य`).
+## Practice Modes
 
-Every entry uses only characters that **both** keymaps can produce, so the
-same list is typeable in Traditional and Romanized mode. That shared set
-excludes the independent vowels `ऐ` and `ऊ`, the letters `ङ` and `ळ`, and
-ASCII punctuation. Write rupees as `रु` (not `रु.`) and end sentences with
-the danda `।`; Romanized `.` produces `।` by design.
+### 1. Classic
+Monkeytype-style plain typing tests for both **Nepali** and **English**:
+- **Difficulty tiers:** `1k`, `5k`, `10k`, and `25k` offline word pools (`js/words-default.js`).
+- **Modifiers:** Toggle `@punct` (punctuation) and `#num` (numbers).
+- **Durations:** `Off`, `15s`, `30s`, `1m`, or `2m`.
+- **Result summary:** Net WPM, Raw WPM, Accuracy, Consistency, Backspaces, Keystrokes, and time, with `Enter` to start a new test.
 
-`js/words.js` also exports `NT.ENGLISH_WORDS`: 420 curated lowercase English
-words covering all 26 letters, including the rare `q`, `x`, `j` and `z` keys.
-They are only used when the English QWERTY layout is active.
+### 2. Adaptive
+Keybr-style progression powered by per-character EWMA speed and error tracking:
+- **Key unlocking:** Starts with 9 starter keys and unlocks new characters in lexical-greedy order for Nepali (steps `9..68`, ensuring at least 30 real typable words at every step without forcing halant on lesson 1) and Keybr progression order for English.
+- **Mastery threshold:** A key turns emerald (mastered) once its EWMA speed reaches **Target speed** (`20–80 WPM`, configurable in Settings) with `< 8%` error rate and at least 12 samples.
+- **Confidence strip (`All keys`):** Tiles transition from muted grey (untouched) → red (weak) → teal/sage (progressing) → emerald (mastered), with tooltips showing WPM, accuracy, and confidence %.
+- **Passage modes:** **2-Line Round** (finite block with round toast, unlock notices, and post-round weakest-item diagnostics) or **Endless** (continuous 3-line scrolling).
+- **Focus drills:** Filter practice between **All Adaptive**, **संयुक्ताक्षर · Conjuncts** (words with halant `्` clusters), and **अङ्क तथा मिति · Numerals** (Nepali digits `०–९`, dates, years, and currency `रु`).
 
-Run the guard after editing either list:
+### 3. PSC Exam
+Simulates Nepal Public Service Commission (Lok Sewa Aayog) IT practical typing exams:
+- **Prose banks:** Continuous administrative passages in **Nepali** (105 sentences / 40 full passages) and **English** (40 official IT/administrative passages) from `js/exam.js`.
+- **Presets:** `30s`, `1m`, `2m`, or `5m` countdown starting on the first keystroke.
+- **Grading:** Gross WPM (`keystrokes / 5 / minutes`), Net WPM (`gross − errors / minutes`), error penalty, pass margin, backspaces, correct/wrong words, and a **PASS / FAIL** verdict against the **≥ 25 net WPM and ≥ 90% accuracy** benchmark.
+- **Exam conditions:** Paste and `Delete` are disabled; toggle **Hints** (`Alt+H`) off to hide the virtual keyboard.
 
-```
+### 4. Custom
+Practice your own passages with a full saved library:
+- **Per-language library:** Save, title, search, and filter passages by Nepali or English, then switch quickly from the top bar.
+- **Playback options:** Toggle **Loop passage** and **Shuffle words**, plus optional `Off` / `30s` / `1m` / `2m` / `5m` timers.
+- **Keymap sanitization:** Automatically normalizes quotes/dashes/whitespace and strips characters unsupported by the active layout, reporting how many were dropped.
+
+### 5. Paper
+Blank exam-sheet typing that mirrors real paper-to-screen typing tests without live red/green inline distraction:
+- **Reference sources:** Pick **PSC** (built-in Nepali/English PSC passages), **Custom** (saved or inline-pasted text), or **Free** (unconstrained blank sheet with optional post-completion grading).
+- **Collapsible reference sheet:** View the reference passage above the typing canvas (`Copy ref` to read on another screen or print, or **Hide for blank sheet**).
+- **Smooth scrolling canvas:** Displays live word, character, and backspace counts; supports **Virtual keyboard key hints** when Hints are enabled.
+- **Submission & grading:** Press `Shift+Enter` or **Finish** (or wait for timer completion) to grade your typed text against the reference with a word-by-word diff (`typo → expected`, `skipped`, `extra`), Net/Gross WPM, Accuracy, Consistency, and `Copy typed`.
+- **Resume / Continue:** If a passage wasn't finished when time ran out, press `Tab+Enter` (or **Continue**) to pick up seamlessly from your incomplete word while preserving your remaining or chosen continue timer; press `Enter` to start a new passage.
+
+---
+
+## Keyboard Layouts & Typing Behavior
+
+- **Nepali Romanized (default):** Exact MPP Nepali Unicode Romanized keymap (`q` = ट/ठ, `k` = क/ख, `a` = ा/आ, `.` = `।`, `/` = ्). Holding Shift flips the on-screen keyboard to show upper-layer glyphs centrally.
+- **Nepali Traditional:** LTK / `ne-trad-ttf` Unicode layout matching Preeti (`s` = क, `f` = ा, `g` = न; Shift for half-forms and ligatures).
+- **English QWERTY:** Strict 1:1 physical letter mapping with isolated progress storage.
+- **Typing behavior:**
+  - **Monkeytype — Flow (default):** Marks wrong clusters in coral and advances; `Space` commits a word; `Backspace` edits back across words and unwinds keystroke/accuracy records.
+  - **Keybr — Stop on Error:** Flashes the mistake and holds the caret until the correct key is pressed.
+- **IME & Copy/Paste:** Supports Nepali IME composition (`compositionend` / `input`) and Devanagari paste outside Exam Mode.
+
+---
+
+## Insights, Themes & Workspace Controls
+
+- **Insights (`Alt+I`):** Filter by layout (`All`, `English`, `Romanized`, `Traditional`) and range (`7 days`, `30 days`, `All`). Inspect speed trend charts, key heatmaps (**Speed**, **Accuracy**, **By finger**), character-type breakdowns, slowest bigram transitions, common mistakes, best time of day, PSC gross-vs-net history, PSC personal bests, and a 14-week activity grid. Launch one-click **Practice Weakest Keys**, **Drill Conjuncts**, or **Drill Numerals** sessions directly from Insights.
+- **98 Themes (`Alt+T` / `Ctrl+Shift+P`):** Anchor popover with instant live preview on hover or `↑`/`↓` navigation, `Enter` to commit, `Esc` to revert, and automatic `meta[name="theme-color"]` synchronization for PWA title bars.
+- **Custom Display & Audio:**
+  - **Caret styles:** Underline (`_`), Line (`|`), Block (`▮`), Outline (`▯`), or `Off`.
+  - **Space indicator:** `Off`, Middle dot (`·`), Open box (`␣`), or Underscore (`_`).
+  - **Typing sounds (`Alt+M` / `Alt+Shift+S`):** Web Audio synthesizer with 5 profiles (`Click`, `Soft`, `Thock`, `Typewriter`, `Pop`), volume slider, and optional error tone.
+  - **Movable & scalable UI:** Drag the unified workspace block or the virtual keyboard anywhere on screen (double-click handle or press `Home` to re-center). Resize the keyboard (`420–960 px`) via its bottom-right grip or mouse wheel, and zoom passage text (`18–36 px`) via Settings or mouse wheel.
+
+---
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Enter` | Activate passage / start next round or test from result cards |
+| `Alt+H` | Toggle virtual keyboard hints |
+| `Alt+I` | Toggle Insights & analytics modal |
+| `Alt+S` | Toggle Settings popover |
+| `Alt+M` | Toggle typing sound on/off |
+| `Alt+Shift+S` | Toggle Sound profile settings |
+| `Alt+T` / `Ctrl+Shift+P` | Open Theme picker (`Esc` closes & reverts preview) |
+| `Shift+Enter` | Finish early in Paper mode |
+| `Tab+Enter` | Continue from incomplete word in Paper mode |
+| `Ctrl+Backspace` | Delete previous word in Paper mode |
+| `Home` | Re-center focused workspace or keyboard drag handle |
+
+---
+
+## Word Corpus & Verification
+
+- **`js/words.js`:** **2,283** Nepali words and phrases (everyday vocabulary, numerals/currency, administration, law, science, conjunct drills) plus **3,954** curated lowercase English words. All Nepali entries use the **70 shared characters** producible by both Romanized and Traditional layouts (excluding `ऐ`, `ऊ`, `ङ`, `ळ`, and ASCII punctuation; use `रु` and `।`).
+- **`js/words-default.js`:** Offline Classic mode pools (`1k`, `5k`, `10k`, `25k`) for both English and Nepali.
+- **`js/exam.js`:** **105** PSC exam sentences (1,314 words), **40** full Nepali PSC passages (3,086 words), and **40** full English PSC passages (3,255 words).
+
+Run the built-in Node verification scripts from the repository root after editing word lists, layouts, or unlock order:
+
+```bash
 node tools/verify-corpus.js
+node tools/verify-unlock.js
 ```
 
-It fails if any character cannot be produced by a keymap, if a word or exam
-sentence cannot be fully decomposed into keystrokes, if entries are
-duplicated, if fewer than 1,000 Nepali entries remain, if the exam bank is too
-small or badly formatted, or if an English word is not lowercase `a-z` / not
-typeable on the QWERTY map.
+To regenerate the Nepali lexical-greedy unlock order or re-render PWA raster icons from `assets/icon.svg`:
 
-## PSC Exam Mode
-
-Switch between **Adaptive** and **PSC Exam** in the right rail (or in Settings).
-Exam mode streams continuous Lok Sewa Aayog–style administrative prose from
-`js/exam.js` instead of the adaptive word drill: no letter unlocking, no
-skipped clauses, just a steady run of official sentences. The PSC bank is
-Nepali prose, so choosing the English layout leaves the exam and returns to
-Adaptive practice.
-
-- A large `05:00` countdown sits above the typing area. Pick 1, 2 or 5
-  minutes with the presets next to it. The clock starts on the first
-  keystroke and does not pause.
-- At `00:00` the input locks and a result card appears with gross WPM
-  (`keystrokes / 5 / minutes`), net WPM (`gross − errors / minutes`),
-  accuracy, correct and wrong words, keystrokes, elapsed time, and a
-  **PASS** / **FAIL** verdict. The benchmark is at least **25 net WPM** and
-  **90% accuracy**, matching the Gazetted / Non-Gazetted IT practical exam.
-- Closing the card leaves a **Result** button in the exam bar; **Try again**
-  restarts the same duration, and **Adaptive practice** switches back.
-- Delete, Enter-to-type and paste are disabled during the exam. Backspace
-  edits like everywhere else — unwinding the keystroke, progress record and
-  word result it removes — so the score always reflects the text as typed.
-  A word counts as correct only when all of its clusters are typed correctly.
-- **Show keyboard hints** in Settings (or **Hints** in the right rail) hides
-  the on-screen keyboard and the next-key highlight for exam-hall conditions;
-  the choice is remembered.
-
-## Custom text
-
-Pick **Custom** in the right rail (or Settings) to practise your own passage.
-Paste text into the modal, choose whether the passage should loop, and press
-**Start practice**. Before the text reaches the typing stage it is cleaned up:
-
-- curly quotes become straight quotes, en/em dashes become `-`, and runs of
-  whitespace or newlines collapse into single spaces;
-- every remaining character is checked against the active keymap (Romanized,
-  Traditional or English QWERTY); anything the layout cannot type, such as
-  Devanagari in English mode or Latin in a Nepali layout, is removed, and a
-  one-line note reports how many characters were dropped.
-
-Live speed, accuracy and score are tracked as you type. When a non-looping
-passage ends, a compact summary shows speed, accuracy, score and time with
-**Retry** and **New text** actions; looping passages continue seamlessly.
-The last custom passage is remembered in `localStorage`.
-
-## Themes
-
-Twenty-four eye-friendly themes live behind a Monkeytype-style command palette in
-the right rail — the **Theme** item shows a small three-dot palette pill
-(canvas, accent, text) for the active theme:
-
-| Theme | Canvas | Mood |
-| --- | --- | --- |
-| **Keybr Dark** (default) | `#323437` | keybr's neutral charcoal, soft blue accent |
-| **Keybr Light** | `#f0f0f0` | the classic light workspace, blue accent |
-| **Warm Paper** | `#f3ede2` | sepia eye-care, amber accent |
-| **Nordic Mist** | `#242933` | cool blue-grey dark, teal accent |
-| **Olive Sage** | `#e8ede7` | low-glare green paper, forest accent |
-| **Solar Dusk** | `#1c242b` | deep dusk blue, sky accent |
-| **Serika Dark** | `#323437` | serika's charcoal, gold accent |
-| **Serika Light** | `#e1e1e3` | serika's paper grey, deepened gold accent |
-| **Dracula** | `#282a36` | purple, pink and cyan on charcoal |
-| **Monokai** | `#272822` | monokai's olive-black, acid green |
-| **Botanical** | `#425452` | deep botanical green, ice-blue accent |
-| **Carbon** | `#313131` | carbon's warm grey, orange accent |
-| **Gruvbox Dark** | `#282828` | retro warm palette, yellow accent |
-| **Catppuccin Mocha** | `#1e1e2e` | pastel mauve and lavender |
-| **Tokyo Night** | `#1a1b26` | tokyo's blue night, cornflower accent |
-| **Keybr Classic Light** | `#ffffff` | paper white, calm blue accent |
-| **Zen Garden** | `#1f2623` | deep moss slate, bamboo accent |
-| **Matcha Mist** | `#252824` | warm stone, cream parchment, matcha leaf |
-| **Twilight Ink** | `#1e212b` | calm dusk indigo, lotus lavender |
-| **Sandstone Zen** | `#292521` | warm tatami sand, terracotta clay |
-| **Obsidian** | `#111214` | true OLED charcoal, ice cyan |
-| **Void Amber** | `#141316` | pitch slate, warm ash, amber glow |
-| **Abyssal Blue** | `#121820` | deep ocean, electric sky |
-| **Midnight Rose** | `#171318` | velvet noir, muted rose |
-
-Every theme is contrast-checked: body text (`--ink`) clears 7:1 on its own
-canvas, secondary text (`--muted`, `--faint`) clears 4.5:1 and the accent
-clears the 3:1 non-text threshold, so the next-key ring and the confidence
-tiles stay readable on both the light and the dark palettes. Where a source
-palette would not clear the bar (Botanical's mid-green canvas, Serika Light's
-gold on paper), the canvas or the accent is deepened by the smallest amount
-that restores legibility.
-
-Open the picker with the **Theme** item (the last row of the compact rail),
-`Ctrl+Shift+P`, or `Esc` when no other dialog is open. It opens as a compact
-popover anchored beside the Theme trigger at the bottom-right. The search
-field filters all twenty-four themes as you type, and hovering a row (or moving
-the mouse over it) previews that theme live on the page — just like
-`↑`/`↓`, which also move the selection and live-preview it (the page and
-the window title bar follow instantly). Clicking a row or pressing `Enter`
-commits the previewed theme; `Esc` or clicking outside restores the theme
-that was active when the picker opened. Switching themes crossfades surfaces
-over 220 ms (typing highlights and pointer drags are guarded from the
-transition). The selected row is a flat ink fill — no accent stripe, no
-glowing ring — and the search field never paints a blue focus border.
-
-Older theme ids (`classic`, `warm`, `slate`, `sage`, plus the short-lived
-`nordic` and `matcha`) are migrated to the closest current theme on load, and
-the theme is applied before first paint so switching never flashes. Nepali
-text stays on a 1.9 line-height at every passage size so upper and lower
-matras never clip.
-
-## Install as a desktop app (PWA)
-
-Neplit ships a `manifest.json` and a service worker, so Chrome and Edge can
-install it as a standalone offline desktop window. Installation needs an
-http(s) origin — browsers refuse it from `file://`, and service workers only
-exist on `http://localhost`, `http://127.0.0.1` and `https://`. The app itself
-still opens fine without a server; only the install and offline-shell extras
-need one.
-
-Serve the folder locally:
-
-```
-python -m http.server 8080 --bind 127.0.0.1
+```bash
+node tools/gen-unlock-order.js
+powershell -NoProfile -STA -File tools\make-icons.ps1
 ```
 
-Then open <http://127.0.0.1:8080/index.html> and install:
+---
 
-- **Chrome** — click the install icon at the right end of the address bar, or
-  **⋮ → Cast, save and share → Install page as app…**. Older builds:
-  **⋮ → More tools → Create shortcut…** with **Open as window** ticked.
-- **Edge** — click the app icon in the address bar, or
-  **⋮ → Apps → Install this site as an app**, then pin it to the taskbar or
-  Start menu if you like.
+## Project Structure
 
-The installed window opens without browser chrome (`display: standalone`) at
-`./index.html`. Its title bar is painted with `meta[name="theme-color"]`,
-which the boot script and the theme switcher keep on the active theme's
-canvas, so `#323437`, `#f0f0f0`, `#f3ede2`, `#242933`, `#e8ede7` and
-`#1c242b` all reach the desktop frame. Progress stays in `localStorage`, per
-browser profile, exactly as in the browser tab.
-
-### Offline behaviour
-
-`sw.js` installs the `neplit-v1` cache, precaches `./`, `./index.html`,
-`./styles.css`, `./manifest.json`, the four app scripts and the three icons,
-then calls `skipWaiting()` + `clients.claim()` so the worker takes charge
-immediately. On `activate` it deletes every other cache name. No local font
-files ship with the app, so none are precached; Devanagari text comes from the
-operating system fonts (Noto Sans Devanagari / Nirmala UI / Mangal).
-
-Every `GET` to the app's own origin is network-first: the worker fetches the
-live file, and when it comes back as a clean `200 basic` response it refreshes
-the cached copy and serves it. So after editing `index.html`, `styles.css` or a
-script, a normal reload while the server runs shows the new version — no
-`CACHE_NAME` bump needed. Only when the network fails (server stopped, machine
-offline) does it fall back to `caches.match()`, with `./index.html` as the
-fallback for navigation requests. Cross-origin requests and non-GETs are never
-intercepted.
-
-To prove it: load the app once with the server running, stop the server, then
-reload (or relaunch the installed app). It still boots, types and scores.
-
-### Updates
-
-1. Edit files and reload in the tab. Network-first serves the edit straight
-   away while the server is running.
-2. If the installed window is already open, close and relaunch it to pick up a
-   new worker or shell. Stale shell while the server is up? One hard reload
-   (`Ctrl+Shift+R`), or **DevTools → Application → Service Workers → Update**;
-   **Unregister** is the clean-slate option.
-3. Bump `CACHE_NAME` (`neplit-v1` → `neplit-v2`) only when the precache list
-   changes or you deliberately want to drop everything cached. The new worker
-   takes over at once thanks to `skipWaiting()` and `clients.claim()`.
-4. Regenerate the raster icons whenever the mark changes:
-
-   ```
-   powershell -NoProfile -STA -File tools\make-icons.ps1
-   ```
-
-   It parses `assets/icon.svg` (keycap rect, colours, `ने` glyph, font list)
-   and re-renders `assets/icon-192.png` and `assets/icon-512.png` with the same
-   geometry, using WPF/DirectWrite for correct Devanagari shaping. No
-   ImageMagick, Inkscape or network access needed.
-
-The manifest `<link>` is attached by the boot script on http(s) only, so
-opening `index.html` from `file://` stays console-clean; there the app simply
-runs without a service worker.
-
-## Notes
-
-- Nepali IME input is supported (`compositionend` / `input`); pasting
-  Devanagari text advances through the matching clusters (paste is blocked in
-  Exam Mode).
-- The on-screen keyboard is visual only. The next key is marked with a large
-  circular accent ring (3 px border, up to 50 px diameter, no glow, never
-  clipped by the keycap or row) centred over the target keycap rather than a
-  flooded keycap, and the physical `F` and `J` keys carry subtle homing dots
-  in every layout. The `caps` keycap carries an accent badge whenever
-  CapsLock is on, and the **Key colors** setting (default on) toggles the
-  subtle finger-zone keycap tints. In Romanized mode,
-  holding Shift (or reaching a key that needs Shift) flips every keycap: the
-  shifted glyph moves to the centre, the unshifted glyph drops to the
-  bottom-right corner, and the QWERTY letter stays top-left.
-- Drag the handle at the keyboard's bottom-right corner to resize it between
-  420 and 960 px, or scroll the wheel over the keyboard (up grows, down
-  shrinks in 20 px steps). Wheel zoom is anchored to the shell's visual
-  centre — a centred keyboard stays centred (140 ms width transition, never
-  during grip drags), and a dragged keyboard shifts by half the size delta so
-  its centre does not move. Key height and legend sizes scale with the width.
-  The chosen width is remembered in `localStorage` (`settings.keyboardWidth`).
-  The shell is never rendered wider than the centred column, so it can never
-  slide under the fixed rail.
-  Keyboard focus on the handle plus Left/Right (or Home/End) nudges it too.
-- **Font size** in Settings scales the passage between 18 and 36 px (default
-  24 px desktop, 20 px on phones) and is stored as `settings.fontSize`;
-  scrolling over the passage zooms it in 1 px steps around its midpoint.
-  Every
-  change invalidates the text-width probe and reflows the visible lines
-  immediately, so no word overflows or is orphaned. The line-height stays 1.9.
-- The keyboard can also be dragged anywhere on screen: hover its top edge to
-  reveal the slim grip strip, then drag it (the cursor turns into a grab
-  hand). The position is clamped to the viewport with an 8 px margin — also
-  when the window is resized — and stored as `settings.keyboardPos`
-  (`{ x, y }`). On desktop the clamp also stops 16 px short of the fixed right
-  rail, so a dragged keyboard can never cover the options, and a saved
-  position that overlaps the rail is pulled back on load. Double-click the
-  strip (or press `Home`/`Enter` while it has focus) to drop the keyboard back
-  into normal flow below the passage, which sets `keyboardPos` back to `null`.
-- `Esc` opens the theme picker when nothing else is open; inside the picker
-  `Esc` closes it and restores the theme that was active before the preview.
-- Works from `file://` in any current Chromium, Firefox or Safari. Service
-  worker registration and the manifest link are skipped there, so the console
-  stays error-free.
-
-## Key unlocking
-
-- **Order:** English unlocks keys in Keybr's letter progression order (`e n i a r l t o s ...`, starting with 9 starter keys). Nepali (Romanized and Traditional) unlocks keys in a lexical-greedy order (`र त ा ब ज ि ल स म ...`, starting with 9 starter keys) so early rounds always have at least 30 real typable words without forcing halant (`्`) on lesson 1; signs and Nepali digits (`०–९`) unlock last.
-- **Mastery:** A key counts as mastered (`isMastered`) once its EWMA speed reaches `targetWpm` with low error rate (`< 8%`) and at least 12 samples. Level 5 (green) on the `All keys` strip is reserved for mastered keys.
-- **Storage:** Unlock progress is stored per layout in `state.unlock[layout]` (`{ n, last, extra }`) inside `localStorage` (`nepali-typing-tutor-v1`), separate from per-character EWMA stats in `state.progress`. `n` only increases, so raising `targetWpm` demotes tile colours for practice without re-locking discovered keys.
-- **Adaptive-only:** New keys unlock only in Adaptive practice (at the end of a finite round, or every third completed line in endless mode). PSC Exam, Custom text, and targeted drill presets update per-key stats silently without altering `state.unlock`.
+```text
+index.html                  Main app shell, boot theme sync, modals & workspace
+styles.css                  Flat workspace, 98 themes, virtual keyboard, Paper & Insights UI
+manifest.json               PWA manifest (standalone desktop window & icons)
+sw.js                       Service worker (neplit-v42): network-first shell, cache-first fonts/icons
+server.py                   Zero-dependency local HTTP server + /api/progress folder autosave
+launch-neplit.vbs           Windows launcher: starts server.py and opens standalone app window
+install-neplit.vbs          Windows helper: opens localhost:8080 in browser tab for PWA install
+assets/
+  icon.svg, icon.ico        Vector keycap mark & Windows icon
+  icon-192.png, icon-512.png PWA icons rendered from icon.svg
+  fonts/                    Bundled NotoSansDevanagari-{Regular,Medium,SemiBold}.woff2
+js/
+  layouts.js                Romanized (MPP), Traditional (LTK/Preeti) & English QWERTY keymaps
+  words.js                  2,283 Nepali PSC words/phrases + 3,954 English adaptive words
+  words-default.js          Classic mode 1k/5k/10k/25k offline pools (EN & NE)
+  exam.js                   105 PSC sentences + 40 Nepali & 40 English PSC passages
+  app.js                    State, EWMA engine, 5 modes, Paper grader, Insights, audio & UI
+tools/
+  verify-corpus.js          Verifies layout typeability, uniqueness & PSC corpus constraints
+  verify-unlock.js          Verifies >= 30 typable words at every Nepali unlock step
+  gen-unlock-order.js       Generates lexical-greedy Nepali unlock sequence
+  make-icons.ps1            Renders 192/512 PNG icons from assets/icon.svg via WPF/DirectWrite
+```
