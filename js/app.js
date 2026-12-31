@@ -6813,9 +6813,15 @@
   }
 
   function nextHint() {
-    var cl = currentCluster();
-    if (!cl) return null;
-    var remaining = cl.text.slice(cl.consumed);
+    var remaining = '';
+    if (isPaper()) {
+      remaining = paperNextRemaining();
+      if (!remaining) return null;
+    } else {
+      var cl = currentCluster();
+      if (!cl) return null;
+      remaining = cl.text.slice(cl.consumed);
+    }
 
     if (state.settings.layout === 'traditional') {
       var entry = NT.bestTradKeyFor(remaining);
@@ -8835,6 +8841,8 @@
     renderedRefSig: '',
     refWords: [],
     refWordEls: [],
+    cachedMatchSig: '',
+    cachedMatch: null,
     result: null
   };
 
@@ -9074,6 +9082,8 @@
       paper.renderedRefSig = '';
       paper.refWords = [];
       paper.refWordEls = [];
+      paper.cachedMatchSig = '';
+      paper.cachedMatch = null;
       if (el.paperPeekSheet) el.paperPeekSheet.hidden = true;
       if (el.paperPasteDrawer) el.paperPasteDrawer.hidden = true;
       if (el.paperPeekBtn) {
@@ -9140,6 +9150,8 @@
       paper.renderedRefSig = '';
       paper.refWords = [];
       paper.refWordEls = [];
+      paper.cachedMatchSig = '';
+      paper.cachedMatch = null;
       if (el.paperRefMeta) el.paperRefMeta.textContent = '0 words';
       if (el.paperPeekBody) el.paperPeekBody.textContent = '';
       if (el.paperCopyRefBtn) el.paperCopyRefBtn.disabled = true;
@@ -9309,6 +9321,52 @@
     });
   }
 
+  function getPaperLiveMatch(typedWords) {
+    var refWords = paper.refWords;
+    if (!refWords || !refWords.length || !typedWords || !typedWords.length) return null;
+    var sig = (paper.renderedRefSig || '') + '|' + paper.typed;
+    if (paper.cachedMatchSig === sig && paper.cachedMatch) return paper.cachedMatch;
+    var match = findPaperBestMatch(refWords, typedWords, true);
+    paper.cachedMatchSig = sig;
+    paper.cachedMatch = match;
+    return match;
+  }
+
+  function paperNextRemaining() {
+    if (paper.finished || paperSource() === 'none') return '';
+    var refWords = paper.refWords;
+    if (!refWords || !refWords.length) return '';
+    if (!paper.typed || !paper.typed.trim()) return refWords[0];
+
+    var typedWords = splitPaperWords(paper.typed);
+    if (!typedWords.length) return refWords[0];
+    var m = typedWords.length;
+    var n = refWords.length;
+    var match = getPaperLiveMatch(typedWords);
+    if (!match) return refWords[0];
+    var hasTrailingWs = /\s$/.test(paper.typed);
+
+    if (hasTrailingWs) {
+      return match.endJ < n ? refWords[match.endJ] : '';
+    }
+
+    var activeIdx = Math.max(0, Math.min(n - 1, match.endJ - 1));
+    var targetWord = refWords[activeIdx] || '';
+    var lastTyped = typedWords[m - 1] || '';
+
+    if (targetWord.indexOf(lastTyped) === 0) {
+      if (lastTyped.length < targetWord.length) {
+        return targetWord.slice(lastTyped.length);
+      }
+      return (activeIdx + 1 < n) ? ' ' : '';
+    }
+
+    if (lastTyped.length < targetWord.length) {
+      return targetWord.slice(lastTyped.length);
+    }
+    return (activeIdx + 1 < n) ? ' ' : '';
+  }
+
   function updatePaperRefProgressAndAutoComplete(allowAutoSubmit) {
     if (paper.finished || paperSource() === 'none') return;
     var refWords = paper.refWords;
@@ -9321,7 +9379,8 @@
 
     var m = typedWords.length;
     var n = refWords.length;
-    var match = findPaperBestMatch(refWords, typedWords, true);
+    var match = getPaperLiveMatch(typedWords);
+    if (!match) return;
     var hasTrailingWs = /\s$/.test(paper.typed);
     var activeWordIdx = hasTrailingWs
       ? Math.max(0, Math.min(n - 1, match.endJ))
@@ -9364,6 +9423,7 @@
     }
     scrollPaperCaretIntoView(false);
     updatePaperRefProgressAndAutoComplete(true);
+    if (!paper.finished) updateHints();
   }
 
   function paperTypeKey(keyId, code) {
@@ -9404,6 +9464,7 @@
     updatePaperLiveMetrics();
     scrollPaperCaretIntoView(false);
     updatePaperRefProgressAndAutoComplete(false);
+    updateHints();
   }
 
   /* Run DP alignment on a reference slice and return cost, ops/boundaries. */
@@ -9782,6 +9843,7 @@
     el.capture.readOnly = true;
     try { el.capture.blur(); } catch (e) {}
     if (el.paperCanvas) el.paperCanvas.classList.remove('focused', 'is-typing');
+    clearHints();
     if (!el.settingsPop.hidden) closeSettings();
 
     var result = computePaperResult();
@@ -9843,6 +9905,7 @@
     updatePaperLiveMetrics();
     scrollPaperCaretIntoView(false);
     updatePaperRefProgressAndAutoComplete(false);
+    updateHints();
   }
 
   function resetPaper(opts) {
@@ -9856,6 +9919,8 @@
     paper.deadline = 0;
     paper.priorMs = 0;
     paper.loggedDailyMs = 0;
+    paper.cachedMatchSig = '';
+    paper.cachedMatch = null;
     paper.typed = '';
     paper.keystrokes = 0;
     paper.backspaces = 0;
@@ -9878,6 +9943,7 @@
     renderPaperCanvas();
     updatePaperLiveMetrics();
     updatePaperScrollShadows();
+    updateHints();
   }
 
   function pickRandomPaperPsc() {
